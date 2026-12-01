@@ -1,27 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createCloudServicesClient } from '@open-pencil/cloud/client'
+import { APICallError } from 'ai'
 
-import { createLanguageModel } from '@/app/ai/models/language-model'
 import { cloudCreditRefusal } from '@/app/ai/providers/openpencil/failure'
-import { cloudModelConfig } from '@/app/ai/providers/openpencil/model'
 
-/** What a model request fails with when the service answers `status` with `body`. */
-async function modelFailure(status: number, body: unknown): Promise<unknown> {
-  const client = createCloudServicesClient({
-    endpoint: 'https://ai.example.com',
-    tokens: { token: async () => 'cloud-token', invalidate: () => undefined },
-    fetch: async () => Response.json(body, { status })
+function modelFailure(status: number, body: unknown) {
+  return new APICallError({
+    message: 'Cloud request failed',
+    statusCode: status,
+    url: 'https://ai.example.com/',
+    requestBodyValues: {},
+    responseBody: JSON.stringify(body)
   })
-  const { config, runtime } = cloudModelConfig(client, 'test/model', 'workspace-1')
-  const model = await createLanguageModel(config, runtime)
-  if (typeof model === 'string') throw new Error('Expected a model instance')
-  try {
-    await model.doGenerate({ prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] })
-  } catch (error) {
-    return error
-  }
-  throw new Error('The request did not fail')
 }
 
 describe('cloudCreditRefusal', () => {

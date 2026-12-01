@@ -1,0 +1,86 @@
+packages:
+  - packages/canvaskit
+  - packages/taffy
+  - packages/std
+  - packages/scene-graph
+  - packages/pen
+  - packages/drawio
+  - packages/mermaid
+  - packages/html-engine
+  - packages/kiwi
+  - packages/fig
+  - packages/core
+  - packages/dom-css
+  - packages/design-jsx
+  - packages/emit
+  - packages/collab
+  - packages/embed
+  - packages/test-support
+  - packages/oxlint-plugin
+  - packages/theme
+  - packages/vue
+  - packages/cli
+  - packages/mcp
+  - packages/harness
+  - packages/feedback
+  - packages/cloud
+  - packages/docs
+  - vite
+  - tools
+  - tools/checks/architecture
+  - tools/checks/bundle-budget
+  - tools/checks/cloud-off
+  - tools/checks/docs
+  - tools/checks/i18n
+  - tools/checks/dockerfiles
+  - tools/checks/lint
+  - tools/checks/package-quality
+  - tools/checks/secret-scan
+  - tools/checks/type-shapes
+  - tools/checks/workflows
+  - tools/ci/cloud-deploy
+  - tools/ci/cloud-examples
+  - tools/ci/images
+  - tools/ci/policy
+  - tools/ci/pr-review-guidance
+  - tools/dev/cloud
+  - tools/dev/dev-server
+  - tools/dev/navigation-benchmark
+  - tools/dev/rust-mutants
+  - tools/dev/unit-tests
+  - tools/generate/authoring-reference
+  - tools/generate/mcp-catalog
+  - tools/generate/brand
+  - tools/generate/demo
+  - tools/generate/emoji-metrics
+  - tools/generate/fig-schema
+  - tools/generate/guide-images
+  - tools/generate/kits
+  - tools/generate/landing-posters
+  - tools/generate/mermaid-sources
+  - tools/generate/tauri-menu
+  - tools/generate/visual-oracles
+  - tools/release/fork-releases
+  - tools/release/package-artifacts
+  - tools/release/release-packages
+
+patchedDependencies:
+  "unifont@1.0.3": "patches/unifont@1.0.3.patch"
+
+overrides:
+  mdast-util-to-markdown: 2.1.2
+  elkjs: 0.12.0
+  esrap: 2.3.13
+  ai: 7.0.176
+  "@ai-sdk/vue": 4.0.176
+  "@ai-sdk/valibot": 3.0.82
+  "@codemirror/view": "6.43.9"
+  "cross-spawn": "7.1.2"
+  "protobufjs": "7.5.5"
+  "websocket-driver": "0.7.5"
+
+onlyBuiltDependencies:
+  - bun
+  - esbuild
+  - sharp
+  - workerd

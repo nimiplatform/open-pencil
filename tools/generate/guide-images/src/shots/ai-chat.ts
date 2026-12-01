@@ -91,11 +91,9 @@ async function scriptReply(page: Page, jsx: string, answer: string) {
       api.setChatTransport(() =>
         createToolLoopTransport({
           store,
-          providerID: 'openai',
+          signal: new AbortController().signal,
           model,
-          effectiveModelID: 'scripted',
-          maxOutputTokens: 1000,
-          thinkingLevel: () => 'default'
+          effectiveModelID: 'scripted'
         })
       )
     },

@@ -3,7 +3,6 @@ import type { Chat } from '@ai-sdk/vue'
 import type { UIMessage } from 'ai'
 import { computed, provide, shallowRef, useTemplateRef, watch } from 'vue'
 
-import { providerKind } from '@open-pencil/core/constants'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { isAttachableImageFile, revokeImagePreviewURL } from '@/app/ai/attachment/image/prepare'
@@ -24,8 +23,6 @@ import type { ChatSubmission } from '@/app/ai/chat/submission/types'
 import { useChatSubmission } from '@/app/ai/chat/submission/use'
 import { saveChatTrace } from '@/app/ai/chat/trace/export'
 import { useAIChat } from '@/app/ai/chat/use'
-import { ModelQuestionUnsupportedError } from '@/app/ai/models/ask'
-import { openAISetup } from '@/app/ai/models/settings/onboarding/dialog'
 import { reviewOf } from '@/app/ai/review/message'
 import {
   ReviewEmptyError,
@@ -42,7 +39,6 @@ import { openExternalLink, toast } from '@/app/shell/ui'
 import { activeTab } from '@/app/tabs'
 import ChatContextMeter from '@/components/chat/ChatContextMeter.vue'
 import ChatContextWarning from '@/components/chat/ChatContextWarning.vue'
-import ChatCreditBalance from '@/components/chat/ChatCreditBalance.vue'
 import ChatFollowAgentsToggle from '@/components/chat/ChatFollowAgentsToggle.vue'
 import ChatHistory from '@/components/chat/ChatHistory.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
@@ -58,21 +54,13 @@ import { useImageDrop } from '@/components/ui/drop/useImageDrop'
 import AppAlert from '@/components/ui/feedback/AppAlert.vue'
 import PanelDrillIn from '@/components/ui/panel/PanelDrillIn.vue'
 
-const {
-  isConfigured,
-  ensureChat,
-  compactAgent,
-  history,
-  chatFailure,
-  clearChatFailure,
-  providerID
-} = useAIChat()
+const { isConfigured, ensureChat, history, chatFailure, clearChatFailure } = useAIChat()
 const ai = useMessages('ai')
 const dates = useDateFormat()
 const runLocation = useChatRunLocation()
 
 const chat = shallowRef<Chat<UIMessage> | null>(null)
-const compaction = useChatCompaction({ chat, ensureChat, flush: history.flush, compactAgent })
+const compaction = useChatCompaction({ chat, ensureChat, flush: history.flush })
 const review = useChatReview({
   chat,
   ensureChat,
@@ -102,7 +90,7 @@ const submission = useChatSubmission({
   })),
   reportError: toast.error,
   openModelSettings: () => openSettingsDialog('ai'),
-  openSetup: () => openAISetup(),
+  openSetup: () => openSettingsDialog('ai'),
   prepare: (current, text) => compaction.compactIfFull(current, text)
 })
 
@@ -177,7 +165,7 @@ const contextPercent = computed(() =>
  * own `/compact` goes to it as written.
  */
 function compactCommand(message: ChatSubmission): LeadingCommand | null {
-  if (providerKind(providerID.value) === 'acp' || message.images.length > 0) return null
+  if (message.images.length > 0) return null
   const command = leadingCommand(message.displayText)
   return command?.name === 'compact' ? command : null
 }
@@ -206,7 +194,6 @@ function reviewFailure(error: unknown): string {
   if (error instanceof ReviewModelMissingError) return ai.value.reviewNoModel
   if (error instanceof ReviewImagesUnreadableError) return ai.value.reviewImagesUnreadable
   if (error instanceof ReviewEmptyError) return ai.value.reviewEmpty
-  if (error instanceof ModelQuestionUnsupportedError) return ai.value.reviewUnsupported
   return ai.value.reviewFailed
 }
 
@@ -323,6 +310,7 @@ function cloudCreditsMessage(resetsAt: string | undefined): string {
   return ai.value.chatCloudAllowanceUsedUntil({ date: dates.format(resetsAt, 'dayTime') })
 }
 const failureMessage = computed(() => {
+  if (chatFailure.value?.detail) return chatFailure.value.detail
   switch (chatFailure.value?.reason) {
     case 'authentication':
       return ai.value.chatAuthenticationFailed
@@ -399,12 +387,12 @@ function retryFailed(messageId: string | undefined): void {
   if (messageId && chat.value?.messages.at(-1)?.id === messageId) void submission.regenerate()
 }
 watch(
-  () => chatFailure.value?.reason,
-  (reason) => {
+  () => chatFailure.value,
+  (failure) => {
     if (failureToast !== null) toast.remove(failureToast)
     failureToast = null
     // The install guidance stays in the panel until the next message clears it.
-    if (!reason || reason === 'agent-not-installed') return
+    if (!failure || failure.reason === 'agent-not-installed') return
     const failedId = chat.value?.messages.at(-1)?.id
     failureToast = toast.error(
       failureMessage.value ?? ai.value.chatRequestFailed,
@@ -505,7 +493,6 @@ function handleStop() {
           :replying="status === 'streaming' || status === 'submitted'"
         />
         <!-- Without a known window there is no meter, and Cloud credits show on their own. -->
-        <ChatCreditBalance v-else :replying="status === 'streaming' || status === 'submitted'" />
         <ChatFollowAgentsToggle />
       </template>
     </ChatHistory>
@@ -514,7 +501,7 @@ function handleStop() {
     </p>
     <ChatProviderSetup v-if="!isConfigured" />
 
-    <template v-if="isConfigured || messages.length">
+    <template v-if="!history.storageError.value || messages.length || isConfigured">
       <!-- The thread's way back is in the header, which takes focus as the thread opens. -->
       <PanelDrillIn
         :open="subagentThread.open.value"
@@ -537,7 +524,7 @@ function handleStop() {
           :show-continue="showContinue"
           :interrupted="Boolean(history.current.value?.interrupted) && status === 'ready'"
           :queued="queuedMessages"
-          :steers="providerKind(providerID) === 'api'"
+          steers
           :sending="submission.sending.value?.displayText ?? null"
           :compacting="compaction.compacting.value"
           :reviewing="review.reviewing.value"
@@ -602,11 +589,11 @@ function handleStop() {
         @compact="compactConversation()"
       />
       <ChatInput
-        v-if="isConfigured && !agentHistoryReadOnly && !history.readOnly.value"
+        v-if="!agentHistoryReadOnly && !history.readOnly.value"
         ref="chatInput"
         :status="status"
         :dragging="draggingImages"
-        :disabled="inputLocked"
+        :disabled="inputLocked || !isConfigured"
         @submit="sendOrQueue"
         @stop="handleStop"
         @interrupt="handleStop"

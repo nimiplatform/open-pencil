@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.open-pencil
+display_name: OpenPencil
+version: 0.18.0-beta.1.nimi.1
+npm_package_name: open-pencil-app
+cargo_package_name: open-pencil-app-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.open-pencil
+package_author: Danila Poyarkov and OpenPencil contributors
+identity_role: scaffold-generated-authoring-input

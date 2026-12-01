@@ -256,6 +256,11 @@ function drainPendingOpens(): Promise<void> {
 }
 
 async function bindAssociatedFileOpen(): Promise<void> {
+  if (window.openPencilDesktop) {
+    const { bindAssociatedDesigns } = await import('@/app/document/io/associated-electron')
+    fileAssociationCleanup.value = await bindAssociatedDesigns(reportOpenFailure)
+    return
+  }
   if (!isTauri()) return
   fileAssociationCleanup.value = await listen('open-associated-files', () => {
     void drainPendingOpens()
@@ -269,7 +274,10 @@ let unmounted = false
 
 onMounted(async () => {
   stopWebMCP = startWebMCP(getActiveStore)
-  await startMCPRuntime(getActiveStore)
+  // Nimi Desktop shares designs only when enabled from Settings; Web keeps its browser tools.
+  if (!['nimi-desktop', 'nimi-web', 'web-release'].includes(import.meta.env.MODE)) {
+    await startMCPRuntime(getActiveStore)
+  }
 
   try {
     await bindAssociatedFileOpen()

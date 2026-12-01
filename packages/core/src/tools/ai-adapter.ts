@@ -56,7 +56,7 @@ export interface AIAdapterOptions {
     def: ToolDef,
     figma: FigmaAPI,
     args: Record<string, unknown>,
-    call: { toolCallId: string }
+    call: { toolCallId: string; abortSignal?: AbortSignal }
   ) => Promise<unknown>
   onAfterExecute?: (def: ToolDef) => Promise<void> | void
   onFlashNodes?: (nodeIds: string[]) => void
@@ -207,7 +207,10 @@ export function toolsToAI(
     const toolOpts: Record<string, unknown> = {
       description: def.description,
       inputSchema: toolStandardJSONSchema(toolInputFor(def, 'ai')),
-      execute: async (args: Record<string, unknown>, { toolCallId }: { toolCallId: string }) => {
+      execute: async (
+        args: Record<string, unknown>,
+        { toolCallId, abortSignal }: { toolCallId: string; abortSignal?: AbortSignal }
+      ) => {
         const startTime = Date.now()
         const figma = options.getFigma()
         const nodeBefore =
@@ -216,7 +219,7 @@ export function toolsToAI(
         options.onBeforeExecute?.(def)
         try {
           let execResult = options.executeTool
-            ? await options.executeTool(def, figma, args, { toolCallId })
+            ? await options.executeTool(def, figma, args, { toolCallId, abortSignal })
             : await def.loadFonts(figma, args).then(() => def.execute(figma, args))
           if (def.mutates && options.onFlashNodes) {
             const ids = extractNodeIds(execResult)

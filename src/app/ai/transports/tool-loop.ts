@@ -1,23 +1,17 @@
 import { useEventListener } from '@vueuse/core'
 import { createUIMessageStream, DirectChatTransport, stepCountIs, ToolLoopAgent } from 'ai'
 import type { ChatTransport, LanguageModel, ToolExecutionOptions, UIMessage } from 'ai'
-import { toMerged } from 'es-toolkit'
-
-import type { AIProviderID, ReasoningEffort } from '@open-pencil/core/constants'
 
 import type { ContextLimits } from '@/app/ai/chat/compaction/limits'
 import { messagesSinceCompaction } from '@/app/ai/chat/compaction/marker'
 import { createStepCompaction } from '@/app/ai/chat/compaction/steps'
+import { nimiFailureDetail } from '@/app/ai/chat/failure'
 import { resumableTransport } from '@/app/ai/chat/history/continuation'
 import type { ReplyUsage } from '@/app/ai/chat/metadata'
 import { maxAgentSteps } from '@/app/ai/chat/preferences'
 import { systemPrompt } from '@/app/ai/chat/system-prompt'
 import type { RunRecorder, RunRecording } from '@/app/ai/chat/trace/recorder'
-import { promptCachingOptions } from '@/app/ai/models/caching'
-import { reasoningCallSettings, type AIProviderOptions } from '@/app/ai/models/reasoning/settings'
-import type { ThinkingLevel } from '@/app/ai/models/types'
 import { createRunPreview } from '@/app/ai/preview/run'
-import { providerTakesWebPImages } from '@/app/ai/providers/tool-images'
 import { skillCatalog } from '@/app/ai/skills/catalog'
 import { appSkillLibrary, type SkillLibrary } from '@/app/ai/skills/library'
 import { createSkillTools, SKILL_TOOL_NAMES } from '@/app/ai/skills/tools'
@@ -30,7 +24,6 @@ import {
   type AITools
 } from '@/app/ai/tools'
 import { enabledAIToolDefinitions } from '@/app/ai/tools/catalog'
-import { encodeWebPModelImage } from '@/app/ai/tools/model-image'
 import { aiToolOverrides } from '@/app/ai/tools/preferences'
 import { recordModelStepCompleted } from '@/app/diagnostics/events'
 import type { AIDiagnosticContext } from '@/app/diagnostics/events/ai'
@@ -40,13 +33,9 @@ type EditorStore = ReturnType<typeof getActiveEditorStore>
 
 export type ToolLoopTransportOptions = {
   store: EditorStore
-  providerID: AIProviderID
+  signal: AbortSignal
   model: LanguageModel
   effectiveModelID: string
-  minReasoningEffort?: ReasoningEffort
-  maxOutputTokens: number
-  /** Read per request, so the composer's level applies to the next message. */
-  thinkingLevel: () => ThinkingLevel
   onError?: (error: unknown) => void
   diagnosticContext?: AIDiagnosticContext
   /** Records each run so a saved trace can rebuild its requests. */
@@ -61,33 +50,11 @@ export type ToolLoopTransportOptions = {
   contextLimits?: () => Promise<ContextLimits | null>
 }
 
-function callSettings(
-  providerID: AIProviderID,
-  cacheOptions: AIProviderOptions | undefined,
-  thinkingLevel: ThinkingLevel,
-  minReasoningEffort: ReasoningEffort | undefined
-) {
-  const { reasoning, providerOptions } = reasoningCallSettings(
-    providerID,
-    thinkingLevel,
-    minReasoningEffort
-  )
-  // OpenRouter reads caching and reasoning from the same namespace, so merge them per key.
-  const merged =
-    cacheOptions || providerOptions
-      ? toMerged(cacheOptions ?? {}, providerOptions ?? {})
-      : undefined
-  return { reasoning, providerOptions: merged }
-}
-
 export function createToolLoopTransport({
   store,
-  providerID,
+  signal,
   model,
   effectiveModelID,
-  minReasoningEffort,
-  maxOutputTokens,
-  thinkingLevel,
   onError,
   diagnosticContext = {},
   recorder,
@@ -96,11 +63,7 @@ export function createToolLoopTransport({
   contextLimits
 }: ToolLoopTransportOptions) {
   const tools: AITools = {
-    ...createAITools(
-      store,
-      diagnosticContext,
-      providerTakesWebPImages(providerID) ? encodeWebPModelImage : undefined
-    ),
+    ...createAITools(store, diagnosticContext),
     ...createSkillTools(() => offeredSkills)
   }
   // Read again for each message, so skills installed or switched off since apply to the next one.
@@ -122,7 +85,6 @@ export function createToolLoopTransport({
     preview.delta(toolCallId, inputTextDelta)
   renderTool.onInputAvailable = ({ toolCallId }: ToolExecutionOptions<unknown>) =>
     preview.finish(toolCallId)
-  const cacheProviderOptions = promptCachingOptions(providerID, effectiveModelID)
   let recording: RunRecording | undefined
   // The last step's tokens: what the reply's final request held, which the next one starts from.
   let lastStep: { inputTokens: number; outputTokens: number } | null = null
@@ -132,7 +94,7 @@ export function createToolLoopTransport({
     model,
     instructions: designPrompt,
     tools,
-    maxOutputTokens,
+    maxRetries: 0,
     prepareStep: (step) => stepCompaction.prepareStep(step),
     // Kept only to fingerprint each step's request for its trace.
     include: { requestMessages: recorder !== undefined },
@@ -148,14 +110,17 @@ export function createToolLoopTransport({
       const offered = Object.fromEntries(
         Object.entries(tools).filter(([name]) => enabledNames.has(name))
       )
+      if (Object.keys(offered).length > 64) {
+        throw new Error(
+          'Nimi supports 64 tools per turn. Disable some tools in Settings before sending.'
+        )
+      }
       recording?.offer(offered)
       return {
         ...options,
         instructions,
         stopWhen: [stepCountIs(currentRun(store).maxSteps), () => yieldWhen()],
-        tools: offered,
-        maxOutputTokens,
-        ...callSettings(providerID, cacheProviderOptions, thinkingLevel(), minReasoningEffort)
+        tools: offered
       }
     },
     onFinish: () => {
@@ -175,7 +140,7 @@ export function createToolLoopTransport({
       recording?.step(step)
       recordModelStepCompleted(
         {
-          provider: providerID,
+          provider: 'nimi',
           model: effectiveModelID,
           inputTokens: usage.inputTokens ?? null,
           outputTokens: usage.outputTokens ?? null,
@@ -192,7 +157,7 @@ export function createToolLoopTransport({
     endRun(store, run)
     recording?.fail(error)
     onError?.(error)
-    return 'The provider rejected the request.'
+    return nimiFailureDetail(error) ?? 'Nimi could not complete the request.'
   }
   const transport = new DirectChatTransport({
     agent,
@@ -216,10 +181,15 @@ export function createToolLoopTransport({
     reconnectToStream: (options) => transport.reconnectToStream(options),
     async sendMessages(sent) {
       // A compacted conversation reaches the model as its summary and what followed it.
-      const options = { ...sent, messages: messagesSinceCompaction(sent.messages) }
+      const abortSignal = sent.abortSignal ? AbortSignal.any([signal, sent.abortSignal]) : signal
+      const options = { ...sent, abortSignal, messages: messagesSinceCompaction(sent.messages) }
       // The run starts as the message is sent, so a Stop before the model is reached ends it.
       const started = startRun(store, maxAgentSteps.value, effectiveModelID)
       run = started
+      if (abortSignal.aborted) {
+        endRun(store, started)
+        abortSignal.throwIfAborted()
+      }
       lastStep = null
       firstRequestTokens = undefined
       await stepCompaction.begin(options.messages, options.abortSignal)
@@ -233,12 +203,11 @@ export function createToolLoopTransport({
           ? recorder?.start({
               conversationId: sessionId,
               runId,
-              model: { provider: providerID, id: effectiveModelID },
+              model: { provider: 'nimi', id: effectiveModelID },
               settings: {
-                maxOutputTokens,
                 maxSteps: started.maxSteps,
-                thinking: thinkingLevel(),
-                cache: cacheProviderOptions !== undefined
+                thinking: 'default',
+                cache: false
               },
               instructions,
               messages: options.messages
@@ -250,7 +219,6 @@ export function createToolLoopTransport({
         endRun(store, started)
         startedRecording?.end('stopped')
       }
-      const { abortSignal } = options
       if (abortSignal?.aborted) stop()
       else if (abortSignal) useEventListener(abortSignal, 'abort', stop)
       // DirectChatTransport handles error chunks, but not a rejected underlying stream.

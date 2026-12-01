@@ -3,15 +3,17 @@ import { ref } from 'vue'
 
 import {
   aiSetupDialogOpen,
-  aiSetupEntry,
   aiSetupOffersTour,
   closeAISetup
 } from '@/app/ai/models/settings/onboarding/dialog'
 import { openTour } from '@/app/demo/document'
 import { openSettingsDialog } from '@/app/settings/dialog'
-import { AppDialogRoot } from '@/components/ui/dialog'
+import { useMessages } from '@open-pencil/vue/i18n'
+import AppButton from '@/components/ui/button/AppButton.vue'
+import { AppDialogHeader, AppDialogFooter, AppDialogRoot } from '@/components/ui/dialog'
 
-import AISetupFlow from './AISetupFlow.vue'
+import AISetupWelcome from './AISetupWelcome.vue'
+const ai = useMessages('ai')
 
 function onOpenChange(open: boolean): void {
   if (!open) closeAISetup()
@@ -53,14 +55,11 @@ async function takeTour(): Promise<void> {
     data-test-id="ai-setup-dialog"
     @update:open="onOpenChange"
   >
-    <AISetupFlow
-      :entry="aiSetupEntry"
-      :offers-tour="aiSetupOffersTour"
-      :tour-opening="tourOpening"
-      :tour-failed="tourFailed"
-      @close="closeAISetup"
-      @advanced="openAdvancedSettings"
-      @tour="void takeTour()"
-    />
+    <AppDialogHeader :heading="ai.aiSetupWelcomeTitle" />
+    <AISetupWelcome :offers-tour="aiSetupOffersTour" :tour-opening="tourOpening" :tour-failed="tourFailed" @tour="takeTour" />
+    <AppDialogFooter>
+      <AppButton @click="closeAISetup">{{ ai.aiSetupSkip }}</AppButton>
+      <AppButton color="primary" @click="openAdvancedSettings">Nimi AI</AppButton>
+    </AppDialogFooter>
   </AppDialogRoot>
 </template>

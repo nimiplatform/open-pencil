@@ -12,16 +12,13 @@ import {
   estimatedTokens,
   summaryBudget
 } from './limits'
-import { agentCompactionMessage, compactionMessage, type Compaction } from './marker'
-import { summaryWriter } from './model'
+import { compactionMessage, type Compaction } from './marker'
 import { summarizeConversation } from './summarize'
 
 interface CompactionOptions {
   chat: Ref<ChatInstance | null>
   ensureChat: () => Promise<ChatInstance | null>
   flush?: () => Promise<void>
-  /** Asks an agent that keeps its own context, such as Pi, to compact it. */
-  compactAgent?: (instructions?: string) => Promise<boolean>
 }
 
 interface CompactRequest {
@@ -57,10 +54,6 @@ export function useChatCompaction(options: CompactionOptions) {
   async function run(request: CompactRequest): Promise<boolean> {
     const target = request.chat ?? options.chat.value ?? (await options.ensureChat())
     if (!target || target.messages.length === 0 || replying(target)) return false
-    const runtime = await createAIModelRuntime('design')
-    if (runtime?.kind === 'harness' && request.trigger === 'manual')
-      return compactAgent(target, request)
-    if (runtime?.kind !== 'direct') return false
     const at = request.before
       ? target.messages.findIndex((message) => message.id === request.before)
       : target.messages.length
@@ -69,16 +62,15 @@ export function useChatCompaction(options: CompactionOptions) {
     failed.value = null
     abort = new AbortController()
     try {
-      const writer = await summaryWriter({
-        model: runtime.model,
-        limits: await designContextLimits()
-      })
+      const runtime = await createAIModelRuntime('design')
+      const limits = await designContextLimits()
       const summary = await summarizeConversation(covered, {
-        model: writer.model,
+        model: runtime.model,
         instructions: request.instructions,
-        budget: writer.limits ? summaryBudget(writer.limits) : undefined,
-        abortSignal: abort.signal
+        budget: limits ? summaryBudget(limits) : undefined,
+        abortSignal: AbortSignal.any([abort.signal, runtime.signal])
       })
+      runtime.signal.throwIfAborted()
       // A conversation switched, replying, or changed meanwhile is no longer the one summarized.
       if (options.chat.value !== target || replying(target) || !unchanged(target, covered))
         return false
@@ -99,27 +91,6 @@ export function useChatCompaction(options: CompactionOptions) {
       return false
     } finally {
       abort = null
-    }
-  }
-
-  /**
-   * An agent compacts its own context. Pi reports no summary of a compaction it ran between
-   * turns, so the chat draws its own divider once the agent confirms it.
-   */
-  async function compactAgent(target: ChatInstance, request: CompactRequest): Promise<boolean> {
-    if (!options.compactAgent) return false
-    failed.value = null
-    try {
-      if (!(await options.compactAgent(request.instructions))) return false
-      // A conversation switched meanwhile keeps its messages as they were.
-      if (options.chat.value === target)
-        target.messages = [...target.messages, agentCompactionMessage(request.trigger)]
-      await options.flush?.().catch(() => undefined)
-      return true
-    } catch {
-      const { chat: _chat, ...retry } = request
-      failed.value = retry
-      return false
     }
   }
 

@@ -4,7 +4,6 @@ import { computed, ref } from 'vue'
 import { IS_TAURI } from '@open-pencil/core/constants'
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { vectorizeProviderID, VECTORIZE_PROVIDER_DEFINITIONS } from '@/app/editor/vectorize'
 import { exaKeyStatus, pexelsKeyStatus, unsplashKeyStatus } from '@/app/settings/credentials/media'
 import type { MediaSettingsService } from '@/app/settings/media/use'
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
@@ -24,9 +23,6 @@ const stockServices = computed(() => [
   { id: 'pexels' as const, name: 'Pexels', status: pexelsKeyStatus.value },
   { id: 'unsplash' as const, name: 'Unsplash', status: unsplashKeyStatus.value }
 ])
-const vectorProvider = computed(() =>
-  VECTORIZE_PROVIDER_DEFINITIONS.find((item) => item.id === vectorizeProviderID.value)
-)
 </script>
 
 <template>
@@ -69,17 +65,6 @@ const vectorProvider = computed(() =>
             <template #description>{{
               exaKeyStatus === 'configured' ? settings.configured : settings.notConfigured
             }}</template>
-            <template #trailing
-              >{{ settings.edit
-              }}<icon-lucide-chevron-right data-direction="reading" class="size-3.5"
-            /></template>
-          </AppActionRow>
-        </SettingsSection>
-        <SettingsSection>
-          <template #title>{{ media.vectorization }}</template>
-          <template #description>{{ media.vectorizationDescription }}</template>
-          <AppActionRow data-vectorize-settings @click="editing = 'vectorize'">
-            {{ vectorProvider?.name }}
             <template #trailing
               >{{ settings.edit
               }}<icon-lucide-chevron-right data-direction="reading" class="size-3.5"

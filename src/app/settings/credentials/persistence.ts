@@ -1,7 +1,6 @@
 import { AI_PROVIDERS, providerKind } from '@open-pencil/core/constants'
 
 import { aiModelSettings, modelConnectionCredentialRef } from '@/app/ai/models'
-import { VECTORIZE_CREDENTIAL_REFS } from '@/app/editor/vectorize/credentials'
 import { mcpConnectionSettings, mcpConnectionCredentialRef } from '@/app/integrations/mcp'
 import { storageCredentialRefs, storageProviderRegistry } from '@/app/integrations/storage'
 import {
@@ -10,7 +9,7 @@ import {
   UNSPLASH_CREDENTIAL,
   providerCredentialRef
 } from '@/app/settings/credentials/migration'
-import { credentialKey } from '@/app/settings/credentials/reference'
+import { credentialKey, credentialRef } from '@/app/settings/credentials/reference'
 
 import { setBrowserCredentialPersistence } from './app'
 import type { CredentialRef } from './types'
@@ -35,7 +34,10 @@ export function appCredentialRefs(): CredentialRef[] {
     PEXELS_CREDENTIAL,
     UNSPLASH_CREDENTIAL,
     EXA_CREDENTIAL,
-    ...VECTORIZE_CREDENTIAL_REFS,
+    // Include saved credentials from the retired vectorization providers in persistence changes.
+    credentialRef('vectorize-recraft', 'api-key'),
+    credentialRef('vectorize-fal', 'api-key'),
+    credentialRef('vectorize-quiver', 'api-key'),
     ...mcpConnectionSettings.value.connections.map((connection) =>
       mcpConnectionCredentialRef(connection.id)
     ),

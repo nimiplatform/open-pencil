@@ -3,18 +3,11 @@ import { expect, spyOn, test } from 'bun:test'
 
 import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import * as v from 'valibot'
 
-import type { AIProviderID } from '@open-pencil/core/constants'
 import { FigmaAPI } from '@open-pencil/core/figma-api'
 import { createDeferred } from '@open-pencil/std/async'
-import { expectDefined } from '@open-pencil/test-support/assert'
-import { fetchStub } from '@open-pencil/test-support/fetch'
 
 import { compactionMessage } from '@/app/ai/chat/compaction/marker'
-import { createRunRecorder } from '@/app/ai/chat/trace/recorder'
-import type { ThinkingLevel } from '@/app/ai/models/types'
-import { modelProviderAdapter } from '@/app/ai/providers/registry'
 import { currentRun } from '@/app/ai/reply/run'
 import type { Skill } from '@/app/ai/skills/types'
 import { aiToolOverrides } from '@/app/ai/tools/preferences'
@@ -23,7 +16,6 @@ import * as figmaFactory from '@/app/automation/bridge/figma-factory'
 import { createEditorStore } from '@/app/editor/session/create'
 
 import { skillFixture } from '#tests/helpers/chat/skills'
-import { memoryTraceStore } from '#tests/helpers/chat/trace-store'
 import { MOCK_USAGE } from '#tests/helpers/chat/usage'
 function replyModel() {
   return new MockLanguageModelV4({
@@ -62,143 +54,23 @@ async function send(transport: ReturnType<typeof createToolLoopTransport>): Prom
   }
 }
 
-test('each message uses the thinking level chosen when it is sent', async () => {
-  const store = createEditorStore()
-  const model = replyModel()
-  let level: ThinkingLevel = 'high'
-  try {
-    const transport = createToolLoopTransport({
-      store,
-      providerID: 'anthropic',
-      model,
-      effectiveModelID: 'claude-test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => level
-    })
-    await send(transport)
-    level = 'off'
-    await send(transport)
-    level = 'default'
-    await send(transport)
-    expect(model.doStreamCalls.map((call) => call.reasoning)).toEqual(['high', 'none', undefined])
-    // Prompt caching survives alongside the reasoning level.
-    expect(model.doStreamCalls[0]?.providerOptions).toEqual({
-      anthropic: { cacheControl: { type: 'ephemeral' } }
-    })
-  } finally {
-    store.dispose()
-  }
-})
-
-test('OpenRouter receives the level as its own reasoning option', async () => {
+test('a managed model receives no provider-specific controls', async () => {
   const store = createEditorStore()
   const model = replyModel()
   try {
     const transport = createToolLoopTransport({
       store,
-      providerID: 'openrouter',
       model,
-      effectiveModelID: 'openai/gpt-test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'minimal'
+      effectiveModelID: 'text.generate',
+      signal: new AbortController().signal
     })
     await send(transport)
-    expect(model.doStreamCalls[0]?.providerOptions).toEqual({
-      openrouter: { reasoning: { effort: 'minimal' } }
-    })
+    expect(model.doStreamCalls).toHaveLength(1)
+    expect(model.doStreamCalls[0]?.providerOptions ?? {}).toEqual({})
+    expect(model.doStreamCalls[0]?.maxOutputTokens).toBeUndefined()
   } finally {
     store.dispose()
   }
-})
-
-const RequestBody = v.pipe(v.string(), v.parseJson(), v.record(v.string(), v.unknown()))
-
-/** Sends one message through the provider's real SDK model and returns the request it serialized,
- * checking that the run's trace reports caching as sent. */
-async function serializedRequest(
-  providerID: AIProviderID,
-  modelID: string,
-  level: ThinkingLevel
-): Promise<Record<string, unknown>> {
-  const bodies: unknown[] = []
-  const model = modelProviderAdapter(providerID).create(
-    {
-      providerID,
-      apiKey: 'synthetic-unused-key',
-      modelID,
-      customModelID: '',
-      customBaseURL: 'https://compatible.invalid/v1',
-      customAPIType: 'completions'
-    },
-    {
-      fetch: fetchStub(async (_input, init) => {
-        bodies.push(init?.body)
-        throw new Error('Request intercepted')
-      })
-    }
-  )
-  const store = createEditorStore()
-  const traces = memoryTraceStore()
-  const recorder = createRunRecorder(traces.store)
-  // The SDK logs the intercepted request's failure.
-  const consoleError = spyOn(console, 'error').mockImplementation(() => undefined)
-  try {
-    await send(
-      createToolLoopTransport({
-        store,
-        providerID,
-        model,
-        effectiveModelID: modelID,
-        maxOutputTokens: 100,
-        thinkingLevel: () => level,
-        diagnosticContext: { sessionId: 'conversation', runId: 'run' },
-        recorder
-      })
-    )
-  } finally {
-    consoleError.mockRestore()
-    store.dispose()
-  }
-  await recorder.flush()
-  expect(bodies).toHaveLength(1)
-  const body = v.parse(RequestBody, bodies[0])
-  // The trace reports caching only when the request carries it.
-  expect(expectDefined(traces.runs.get('run')).settings.cache).toBe('cache_control' in body)
-  return body
-}
-
-const EPHEMERAL = { type: 'ephemeral' }
-
-test('Claude on OpenRouter is cached alongside a non-default reasoning effort', async () => {
-  const body = await serializedRequest('openrouter', 'anthropic/claude-sonnet-4.6', 'low')
-  expect(body.cache_control).toEqual(EPHEMERAL)
-  expect(body.reasoning).toEqual({ effort: 'low' })
-})
-
-test('Claude on OpenRouter is cached at the default reasoning effort', async () => {
-  const body = await serializedRequest('openrouter', 'anthropic/claude-sonnet-4.6', 'default')
-  expect(body.cache_control).toEqual(EPHEMERAL)
-  expect(body.reasoning).toBeUndefined()
-})
-
-test('OpenRouter models with automatic caching get no cache marker', async () => {
-  const body = await serializedRequest('openrouter', 'openai/gpt-5.2', 'high')
-  expect(body.cache_control).toBeUndefined()
-  expect(body.reasoning).toEqual({ effort: 'high' })
-})
-
-test.each(['anthropic', 'anthropic-compatible'] as const)(
-  '%s requests are cached alongside extended thinking',
-  async (providerID) => {
-    const body = await serializedRequest(providerID, 'claude-sonnet-4-5', 'high')
-    expect(body.cache_control).toEqual(EPHEMERAL)
-    expect(body.thinking).toMatchObject({ type: 'enabled' })
-  }
-)
-
-test('Z.AI caches automatically and gets no cache marker', async () => {
-  const body = await serializedRequest('zai', 'glm-4.6', 'default')
-  expect(body.cache_control).toBeUndefined()
 })
 
 test('enabled skills reach the model as a listing and the tools that load them', async () => {
@@ -210,11 +82,10 @@ test('enabled skills reach the model as a listing and the tools that load them',
   try {
     const transport = createToolLoopTransport({
       store,
-      providerID: 'anthropic',
+      signal: new AbortController().signal,
       model,
       effectiveModelID: 'claude-test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default',
+
       skills: {
         refresh: async () => {
           enabled = reads.shift() ?? []
@@ -246,11 +117,10 @@ test('skills the user runs only by name are neither listed nor loadable', async 
   try {
     const transport = createToolLoopTransport({
       store,
-      providerID: 'anthropic',
+      signal: new AbortController().signal,
       model,
       effectiveModelID: 'claude-test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default',
+
       skills: { refresh: async () => undefined, enabled: () => [manual] }
     })
     await send(transport)
@@ -298,11 +168,10 @@ test('a waiting message ends the run once the current tool calls finish', async 
     aiToolOverrides.value = {}
     const transport = createToolLoopTransport({
       store,
-      providerID: 'openai',
+      signal: new AbortController().signal,
       model,
       effectiveModelID: 'test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default',
+
       yieldWhen: () => waiting
     })
     waiting = true
@@ -346,11 +215,9 @@ test('a compacted conversation reaches the model as its summary and what followe
   try {
     const transport = createToolLoopTransport({
       store,
-      providerID: 'anthropic',
+      signal: new AbortController().signal,
       model,
-      effectiveModelID: 'claude-test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default'
+      effectiveModelID: 'claude-test'
     })
     const marker = compactionMessage({
       summary: 'Built the hero.',
@@ -403,11 +270,10 @@ test('Stop ends a reply whose context-limit lookup has not answered', async () =
   try {
     const transport = createToolLoopTransport({
       store,
-      providerID: 'openai',
+      signal: new AbortController().signal,
       model: replyModel(),
       effectiveModelID: 'test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default',
+
       // The model catalog never answers.
       contextLimits: () => createDeferred<null>().promise
     })

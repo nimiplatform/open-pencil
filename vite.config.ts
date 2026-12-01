@@ -1,4 +1,5 @@
-import { resolve } from 'node:path'
+import { globSync, readFileSync } from 'node:fs'
+import { resolve, sep } from 'node:path'
 import process from 'node:process'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -36,6 +37,9 @@ const automationRoute = localAutomationRoute(host)
 export default defineConfig(async ({ command, mode }) => {
   // `--mode cloud` builds what a Cloud server serves on its own address: the editor and the
   // server's own pages (`pages/cloud.html`).
+  const nimiWeb = mode === 'nimi-web' || mode === 'web-release'
+  const nimiDesktop = mode === 'nimi-desktop'
+  const nimi = nimiDesktop || nimiWeb
   const cloudSite = mode === 'cloud'
   // `--mode metrics` builds only the metrics dashboard (`pages/metrics.html`) for the feedback Worker,
   // which serves it under /admin behind Cloudflare Access.
@@ -44,9 +48,9 @@ export default defineConfig(async ({ command, mode }) => {
   // `VITE_OPENPENCIL_CLOUD=off` builds the editor without OpenPencil Cloud.
   const cloud = env.VITE_OPENPENCIL_CLOUD !== 'off'
   // Agents automate the editor's own development server; a Cloud site, built or served, has none.
-  const automation = !metrics && !cloudSite
+  const automation = !metrics && !cloudSite && !nimi
   await ensureBrandAssets(['web'])
-  const outDir = metrics ? 'dist-metrics/admin' : cloudSite ? 'dist-cloud' : 'dist'
+  const outDir = metrics ? 'dist-metrics/admin' : cloudSite ? 'dist-cloud' : nimiWeb ? 'dist-web' : 'dist'
   return {
     resolve: {
       alias: createOpenPencilAliases(__dirname, { cloud })
@@ -71,6 +75,24 @@ export default defineConfig(async ({ command, mode }) => {
     // behind the campaigns, would make the optimizer reload the page mid-test or mid-story.
     optimizeDeps: { include: ['ai/test', 'semver'] },
     plugins: [
+      nimi && {
+        name: 'open-pencil-nimi-entry',
+        transformIndexHtml: { order: 'pre', handler(html) {
+          return html.replace('/src/main.ts', nimiWeb ? '/src/main.web.ts' : '/src/main.desktop.ts')
+        } }
+      },
+      nimi && {
+        name: 'open-pencil-nimi-public-assets',
+        apply: 'build',
+        generateBundle() {
+          // Provider OAuth callbacks are part of the upstream standalone site.
+          const publicDir = resolve(__dirname, 'public')
+          const artwork = globSync(['brand/*', 'apple-touch-icon.png', 'favicon.ico', 'demo.fig'], { cwd: publicDir })
+          for (const name of artwork) {
+            this.emitFile({ type: 'asset', fileName: name.split(sep).join('/'), source: readFileSync(resolve(publicDir, name)) })
+          }
+        }
+      },
       rawMarkdownPlugin(),
       inlineScriptPlugin(),
       bootSplashPlugin({
@@ -85,7 +107,7 @@ export default defineConfig(async ({ command, mode }) => {
       Components({ resolvers: [IconsResolver({ prefix: 'icon', customCollections: ['ai'] })] }),
       automation ? openPencilAutomationPlugin(command, host) : undefined,
       vue(),
-      metrics ? metricsBrandPlugin((outDir) => resolve(outDir, '..')) : openPencilPwaPlugin(),
+      metrics ? metricsBrandPlugin((outDir) => resolve(outDir, '..')) : openPencilPwaPlugin(nimi),
       cloudSite ? cloudSitePlugin() : undefined,
       thirdPartyNoticesPlugin(__dirname, resolve(__dirname, outDir))
     ],
@@ -94,12 +116,13 @@ export default defineConfig(async ({ command, mode }) => {
     // server it takes files from answers only the files it has. Its dependency cache is its own,
     // so it runs beside the editor's development server in the same checkout.
     appType: cloudSite ? 'mpa' : 'spa',
-    cacheDir: cloudSite ? 'node_modules/.vite-cloud' : undefined,
+    cacheDir: nimiWeb ? 'node_modules/.vite-nimi-web' : cloudSite ? 'node_modules/.vite-cloud' : undefined,
     publicDir: metrics ? false : 'public',
     base: metrics ? '/admin/' : '/',
     build: {
       // Syntax is lowered to the supported browser baseline; APIs are not polyfilled.
       target: viteBuildTarget(),
+      copyPublicDir: !nimi,
       chunkSizeWarningLimit: 2500,
       // `check:bundle` reads the chunk graph from it.
       manifest: true,
@@ -121,11 +144,13 @@ export default defineConfig(async ({ command, mode }) => {
               }
             : {
                 main: resolve(__dirname, 'index.html'),
-                updater: resolve(__dirname, 'pages/updater.html'),
-                permission: resolve(__dirname, 'pages/permission.html'),
+                ...(nimiWeb ? {} : {
+                  updater: resolve(__dirname, 'pages/updater.html'),
+                  permission: resolve(__dirname, 'pages/permission.html')
+                }),
                 presenter: resolve(__dirname, 'pages/presenter.html')
               },
-        output: { chunkFileNames }
+        output: mode === 'web-release' ? {} : { chunkFileNames }
       }
     },
     server: createDevServerOptions(

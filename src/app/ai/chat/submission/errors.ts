@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { AgentSetupError, type AgentSetupProblem } from '@/app/ai/agents/setup/readiness'
 import { VisionModelUnavailableError } from '@/app/ai/attachment/image/analyze'
-import { CloudAIUnavailableError } from '@/app/ai/models/runtime'
+import { nimiFailureDetail } from '@/app/ai/chat/failure'
 
 export interface SubmissionMessages {
   openSettings: string
@@ -22,18 +22,12 @@ export interface SubmissionErrorOptions {
 
 /** Explains why a message could not be sent, with the fix when there is one. */
 export function reportSubmissionError(options: SubmissionErrorOptions, error: unknown): void {
-  console.error('Chat error:', error)
+  const detail = nimiFailureDetail(error)
+  console.error('Nimi chat:', detail)
   if (error instanceof AgentSetupError) {
     options.reportError(options.messages.value.agentSetup[error.problem], {
       label: options.messages.value.runSetup,
       run: options.openSetup
-    })
-    return
-  }
-  if (error instanceof CloudAIUnavailableError) {
-    options.reportError(options.messages.value.cloudUnavailable, {
-      label: options.messages.value.openSettings,
-      run: options.openModelSettings
     })
     return
   }
@@ -44,5 +38,5 @@ export function reportSubmissionError(options: SubmissionErrorOptions, error: un
     })
     return
   }
-  options.reportError(options.messages.value.requestFailed)
+  options.reportError(detail ?? options.messages.value.requestFailed)
 }

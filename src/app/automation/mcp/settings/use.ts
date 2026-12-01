@@ -2,12 +2,12 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { onMounted } from 'vue'
 
 import { mcpRootDirectory } from '@/app/automation/mcp/preferences'
-import { refreshMCPRuntime, restartMCPRuntime } from '@/app/automation/mcp/runtime'
+import { localMCPAvailable, refreshMCPRuntime, restartMCPRuntime } from '@/app/automation/mcp/runtime'
 import { isTauri } from '@/app/tauri/env'
 
 export function useMCPSettings() {
   onMounted(() => {
-    void refreshMCPRuntime()
+    if (localMCPAvailable()) void refreshMCPRuntime()
   })
 
   function restart(): void {

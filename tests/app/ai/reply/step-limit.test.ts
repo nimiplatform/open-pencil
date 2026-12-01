@@ -81,11 +81,9 @@ test('stop condition, warnings and limit detection share the budget captured per
     aiToolOverrides.value = {}
     const transport = createToolLoopTransport({
       store,
-      providerID: 'openai',
+      signal: new AbortController().signal,
       model,
-      effectiveModelID: 'test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default'
+      effectiveModelID: 'test'
     })
     async function send() {
       const stream = await transport.sendMessages({

@@ -95,11 +95,10 @@ async function recordRun({ steps, contextLimits }: RunOptions) {
   const recorder = createRunRecorder(traces.store)
   const transport = createToolLoopTransport({
     store,
-    providerID: 'openai',
+    signal: new AbortController().signal,
     model,
     effectiveModelID: 'test',
-    maxOutputTokens: 100,
-    thinkingLevel: () => 'default',
+
     diagnosticContext: { sessionId: 'conversation', runId: 'run' },
     recorder,
     contextLimits

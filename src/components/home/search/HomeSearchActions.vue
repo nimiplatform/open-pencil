@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { templateRef } from '@vueuse/core'
-import { nextTick, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import type { DocumentKind } from '@open-pencil/scene-graph'
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
-import { useMessages } from '@open-pencil/vue/i18n'
+import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
+import { captureNimiScope, nimiSession } from '@/app/nimi/session'
+import { pickDesignFromPC } from '@/app/document/open-from-pc'
+import { openFileInNewTab } from '@/app/tabs/open/file'
+import { toast } from '@/app/shell/ui'
 import { openFileDialog } from '@/app/shell/menu/use'
 import { activeTab } from '@/app/tabs'
 import { DOCUMENT_KIND_ICONS } from '@/components/document/kinds'
@@ -21,6 +25,22 @@ const { destination = null, creatingDisabled = false } = defineProps<{
   /** Home does not know yet where a new design would go, as while Cloud checks the session. */
   creatingDisabled?: boolean
 }>()
+const { locale } = useLocale()
+const openingFromPC = ref(false)
+async function openFromPC() {
+  if (openingFromPC.value) return
+  openingFromPC.value = true
+  try {
+    const scope = captureNimiScope()
+    const file = await pickDesignFromPC(scope)
+    scope.signal.throwIfAborted()
+    if (file) await openFileInNewTab(file, { signal: scope.signal })
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : String(error))
+  } finally {
+    openingFromPC.value = false
+  }
+}
 const emit = defineEmits<{ 'new-document': [kind: DocumentKind] }>()
 
 /** What Home offers to create, side by side, as Figma's Home and New file tab offer theirs. */
@@ -89,6 +109,10 @@ watch(
       >
         <template #leading><icon-lucide-folder-open class="size-3.5" /></template>
         {{ menu.open }}
+      </AppButton>
+      <AppButton v-if="nimiSession?.account.kind === 'app-session'" :size="isTouch ? 'lg' : 'md'"
+        variant="outline" :loading="openingFromPC" @click="openFromPC">
+        {{ locale.startsWith('zh') ? '从主电脑打开副本…' : 'Open copy from PC…' }}
       </AppButton>
       <Tip
         v-for="choice in CREATE_CHOICES"

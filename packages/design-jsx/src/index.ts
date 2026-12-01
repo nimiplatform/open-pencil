@@ -119,7 +119,13 @@ export { isLayerRef, ref, type LayerRef } from './refs'
 
 export { createElement } from './mini-react'
 
-export { buildComponent, createDesignJSXRenderer, type DesignJSXRenderer } from './render'
+export {
+  buildComponent,
+  createDesignJSXRenderer,
+  evaluateJSXTree,
+  setBrowserJSXEvaluator,
+  type DesignJSXRenderer
+} from './render'
 export type { ArtworkPlacement, DesignJSXServices, SVGSource } from './services'
 export type { RenderOptions } from './render/types'
 export {
@@ -161,7 +167,7 @@ export {
   type JSXExportOptions
 } from './export'
 export { parseJSXAttributes } from './attributes'
-export { jsxNodeFields, type JSXNodeFields } from './fields'
+export { jsxNodeFields, jsxNodeFieldsFromTree, type JSXNodeFields } from './fields'
 export { reconcileRenderedLayers } from './render/reconcile'
 export { JSX_REFERENCE, AUTHORING_EXAMPLES, type AuthoringExample } from './reference'
 export {

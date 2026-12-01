@@ -1,10 +1,6 @@
 import { params } from '@nanostores/i18n'
 
 export const mediaMessageDefaults = {
-  vectorization: 'Image vectorization',
-  vectorizationDescription:
-    'Send image layers to Recraft, fal.ai, or QuiverAI and return editable vectors. Provider charges may apply.',
-  vectorizeProvider: 'Vectorization service',
   stockPhotos: 'Stock photos',
   webSearch: 'Web search',
   webSearchDescription:

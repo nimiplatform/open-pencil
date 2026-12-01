@@ -4,6 +4,8 @@ import type { MCPToolScope } from '#mcp/tool/scope'
 
 /** How a server starts; `appToken` and `tokenlessClients` are `MCPAccessOptions`. */
 export interface ServerOptions extends MCPAccessOptions {
+  /** Share only the TCP endpoint returned to the host; leave CLI discovery and shared sockets untouched. */
+  privateTcpEndpoint?: boolean
   /** TCP port for the HTTP + WebSocket server. Ignored when `withTcp` is false. When set to 0 with `withTcp: true`, binds to an ephemeral port. Defaults to 7600. */
   httpPort?: number
   /** Path to the Unix domain socket. Auto-resolved if omitted. */

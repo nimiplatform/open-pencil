@@ -40,7 +40,7 @@ import SettingsBreadcrumb from '@/components/settings/layout/SettingsBreadcrumb.
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
 import MCPWorkspacePanel from '@/components/settings/mcp/MCPWorkspacePanel.vue'
 import MediaSettingsPanel from '@/components/settings/media/MediaSettingsPanel.vue'
-import ModelsPanel from '@/components/settings/models/ModelsPanel.vue'
+import NimiModelsPanel from '@/components/settings/models/NimiModelsPanel.vue'
 import NotificationSettingsSection from '@/components/settings/notifications/NotificationSettingsSection.vue'
 import PrivacySettingsPanel from '@/components/settings/privacy/PrivacySettingsPanel.vue'
 import PromptsSettingsPanel from '@/components/settings/prompts/PromptsSettingsPanel.vue'
@@ -213,10 +213,10 @@ function onOpenChange(open: boolean): void {
       </AppTabsContent>
       <AppTabsContent value="ai" as-child>
         <section class="flex min-h-0 min-w-0 flex-1 flex-col" data-test-id="settings-ai-panel">
-          <ModelsPanel>
-            <template #campaign><CampaignNoteHost placement="settings-models" /></template>
+          <SettingsPage>
+            <NimiModelsPanel />
             <ChatSettingsSection />
-          </ModelsPanel>
+          </SettingsPage>
         </section>
       </AppTabsContent>
       <AppTabsContent value="tools" as-child>

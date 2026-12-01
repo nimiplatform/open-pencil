@@ -54,8 +54,8 @@ async function compile(config: ResolvedConfig, entry: string): Promise<Compiled>
 }
 
 /** Where a build puts the script, named by its content so a deploy never serves a stale one. */
-function scriptFileName(script: string): string {
-  return `assets/boot-splash-${createHash('sha256').update(script).digest('hex').slice(0, 8)}.js`
+function scriptFileName(script: string, directory: string): string {
+  return `${directory}/boot-splash-${createHash('sha256').update(script).digest('hex').slice(0, 8)}.js`
 }
 
 /**
@@ -110,7 +110,7 @@ export function bootSplashPlugin({ entry, pages }: BootSplashOptions): Plugin {
     },
     async generateBundle() {
       const { script } = await current()
-      this.emitFile({ type: 'asset', fileName: scriptFileName(script), source: script })
+      this.emitFile({ type: 'asset', fileName: scriptFileName(script, this.environment.config.build.assetsDir), source: script })
     },
     // The dev server reloads the page instead, since the splash only draws on a fresh load.
     configureServer(server) {
@@ -128,7 +128,7 @@ export function bootSplashPlugin({ entry, pages }: BootSplashOptions): Plugin {
         const { script, style } = await current()
         const scriptTag =
           config?.command === 'build'
-            ? { tag: 'script', attrs: { src: `${config.base}${scriptFileName(script)}` } }
+            ? { tag: 'script', attrs: { src: `${config.base}${scriptFileName(script, config.build.assetsDir)}` } }
             : { tag: 'script', children: script }
         return [
           { tag: 'style', children: style, injectTo: 'head' },

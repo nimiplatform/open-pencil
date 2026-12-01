@@ -2,8 +2,8 @@ import { describe, expect, spyOn, test } from 'bun:test'
 
 import { ref } from 'vue'
 
+import { VisionModelUnavailableError } from '@/app/ai/attachment/image/analyze'
 import { reportSubmissionError, type SubmissionMessages } from '@/app/ai/chat/submission/errors'
-import { CloudAIUnavailableError } from '@/app/ai/models/runtime'
 
 const messages: SubmissionMessages = {
   openSettings: 'Open settings',
@@ -21,7 +21,7 @@ const messages: SubmissionMessages = {
 }
 
 describe('reportSubmissionError', () => {
-  test('sends someone without Cloud AI to the model settings', () => {
+  test('sends someone without an image model to the model settings', () => {
     spyOn(console, 'error').mockImplementation(() => undefined)
     const reports: { message: string; label?: string }[] = []
     let opened = 0
@@ -34,11 +34,11 @@ describe('reportSubmissionError', () => {
       openModelSettings: () => opened++,
       openSetup: () => undefined
     }
-    reportSubmissionError(options, new CloudAIUnavailableError())
+    reportSubmissionError(options, new VisionModelUnavailableError())
     reportSubmissionError(options, new Error('other'))
     expect(reports).toEqual([
-      { message: 'Cloud AI unavailable', label: 'Open settings' },
-      { message: 'Request failed', label: undefined }
+      { message: 'Vision unavailable', label: 'Open settings' },
+      { message: 'other', label: undefined }
     ])
     expect(opened).toBe(1)
   })

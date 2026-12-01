@@ -3,7 +3,7 @@ import { generateText, tool } from 'ai'
 import * as v from 'valibot'
 
 import { createAIModelRuntime } from '@/app/ai/models'
-import { answersQuestions, askModel } from '@/app/ai/models/ask'
+import { askModel } from '@/app/ai/models/ask'
 import { runPageId } from '@/app/ai/reply/run'
 import type { VisionModelDependencies } from '@/app/ai/tools/vision/runtime'
 import type { EditorStore } from '@/app/editor/active-store'
@@ -36,7 +36,7 @@ export async function inspectRenderedDesign(
   }
 ): Promise<VisualInspectionResult | { error: string }> {
   const runtime = await dependencies.createRuntime('vision')
-  if (!runtime || !answersQuestions(runtime)) {
+  if (!runtime?.takesImages) {
     return { error: 'Configure a vision-capable model in Settings to inspect rendered designs.' }
   }
 
@@ -60,7 +60,7 @@ export async function inspectRenderedDesign(
       images: [{ mediaType: 'image/png', data: render.png }],
       maxOutputTokens: MAX_VISION_OUTPUT_TOKENS
     },
-    { generate: dependencies.inspect, askAgent: dependencies.askAgent }
+    { generate: dependencies.inspect }
   )
 
   return {

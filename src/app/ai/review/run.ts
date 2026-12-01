@@ -3,13 +3,7 @@ import * as v from 'valibot'
 
 import { ALL_TOOLS } from '@open-pencil/core/tools'
 
-import {
-  answersQuestions,
-  askModel,
-  ModelQuestionUnsupportedError,
-  type ModelAnswer,
-  type ModelQuestion
-} from '@/app/ai/models/ask'
+import { askModel, type ModelAnswer, type ModelQuestion } from '@/app/ai/models/ask'
 import { createAIModelRuntime, type AIModelRuntime } from '@/app/ai/models/runtime'
 import { renderPrompt } from '@/app/ai/prompts/engine'
 import type { ToolChange } from '@/app/ai/tools/changes/types'
@@ -45,7 +39,7 @@ export interface ReviewRequest {
 }
 
 export interface ReviewDependencies {
-  createRuntime: typeof createAIModelRuntime
+  createRuntime: (role: 'review') => Promise<AIModelRuntime | null>
   ask: typeof askModel
 }
 
@@ -90,8 +84,7 @@ const REVIEW_ANSWER: ModelAnswer<{ findings: string; zoomInto: string[] }> = {
       )
     )
   }),
-  name: 'design_review',
-  fromText: (text) => ({ findings: text, zoomInto: [] })
+  name: 'design_review'
 }
 
 const DEFAULT_DEPENDENCIES: ReviewDependencies = {
@@ -165,15 +158,12 @@ async function closeUps(store: EditorStore, ids: readonly string[], pageId: stri
   return shown
 }
 
-function canSee(runtime: AIModelRuntime): boolean {
-  return runtime.role.profile.capabilities.includes('vision')
-}
-
 /** The model that holds Review, which can be asked a question. */
-async function reviewModel(createRuntime: typeof createAIModelRuntime): Promise<AIModelRuntime> {
+async function reviewModel(
+  createRuntime: (role: 'review') => Promise<AIModelRuntime | null>
+): Promise<AIModelRuntime> {
   const runtime = await createRuntime('review')
   if (!runtime) throw new ReviewModelMissingError()
-  if (!answersQuestions(runtime)) throw new ModelQuestionUnsupportedError()
   return runtime
 }
 
@@ -197,23 +187,22 @@ export async function reviewDesign(
   const pageId = request.pageId ?? asked.pageId
   const nodeIds = request.nodeIds ?? asked.nodeIds
   const runtime = await reviewModel(createRuntime)
-  const sees = canSee(runtime)
   const references = request.references ?? []
-  if (!sees && references.length > 0) throw new ReviewImagesUnreadableError()
+  if (!runtime.takesImages && references.length) throw new ReviewImagesUnreadableError()
   if (nodeIds.length === 0) throw new ReviewEmptyError()
-  const render = sees ? await renderForModel(store, nodeIds, pageId) : null
-  if (sees && !render) throw new ReviewEmptyError()
+  const render = runtime.takesImages ? await renderForModel(store, nodeIds, pageId) : null
+  if (runtime.takesImages && !render) throw new ReviewEmptyError()
 
   const context = await layerContext(store, nodeIds, pageId)
   const shown = render ? [png(render), ...references] : []
-  const firstQuestion = await question(context, request, sees)
+  const firstQuestion = await question(context, request, runtime.takesImages)
   const first = await ask(runtime, {
     text: firstQuestion,
     images: shown,
     signal: request.signal,
     answer: REVIEW_ANSWER
   })
-  const zoomed = sees ? await closeUps(store, first.zoomInto, pageId) : []
+  const zoomed = runtime.takesImages ? await closeUps(store, first.zoomInto, pageId) : []
   if (zoomed.length === 0) return { findings: first.findings, nodeIds, focus: request.focus }
 
   // A new request: it sees the design and references again, with the close-ups after them.
@@ -264,7 +253,7 @@ export async function reviewChange(
   const runtime = await reviewModel(createRuntime)
   const { before, after } = change.images ?? {}
   const images =
-    canSee(runtime) && before && after ? [await blobImage(before), await blobImage(after)] : []
+    runtime.takesImages && before && after ? [await blobImage(before), await blobImage(after)] : []
   const jsx = snapshotsWithin(change.jsx, MAX_CONTEXT_LENGTH)
   const instructions = await renderPrompt('review', {
     language: language ?? 'English',

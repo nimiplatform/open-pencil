@@ -66,7 +66,7 @@ export function createAITools(
         }
         return figma
       },
-      executeTool: async (def, figma, args, { toolCallId }) =>
+      executeTool: async (def, figma, args, { toolCallId, abortSignal }) =>
         withUndoNote(
           // The call belongs to the reply that made it, even if a later one starts meanwhile.
           await runEditorTool({
@@ -74,6 +74,7 @@ export function createAITools(
             figma,
             def,
             args,
+            signal: abortSignal,
             reply: { run: currentRun(store), toolCallId }
           }),
           takeRunUndoNote(store)

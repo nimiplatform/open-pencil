@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { reasoningCallSettings, runtimeReasoningSettings } from '@/app/ai/models/reasoning/settings'
-import type { DirectAIModelRuntime } from '@/app/ai/models/runtime'
+import { reasoningCallSettings } from '@/app/ai/models/reasoning/settings'
 
 describe('reasoningCallSettings', () => {
   test('maps thinking levels to the AI SDK reasoning option', () => {
@@ -21,16 +20,6 @@ describe('reasoningCallSettings', () => {
     expect(reasoningCallSettings('minimax', 'medium', 'low')).toEqual({ reasoning: 'medium' })
     expect(reasoningCallSettings('openrouter', 'off', 'minimal')).toEqual({
       providerOptions: { openrouter: { reasoning: { effort: 'minimal' } } }
-    })
-  })
-
-  test('applies a runtime’s floor to its own thinking level', () => {
-    const runtime = {
-      role: { connection: { providerID: 'openrouter' }, profile: { thinkingLevel: 'off' } },
-      minReasoningEffort: 'low'
-    } as Pick<DirectAIModelRuntime, 'role' | 'minReasoningEffort'>
-    expect(runtimeReasoningSettings(runtime)).toEqual({
-      providerOptions: { openrouter: { reasoning: { effort: 'low' } } }
     })
   })
 })

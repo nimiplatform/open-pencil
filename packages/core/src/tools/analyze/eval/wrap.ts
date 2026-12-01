@@ -39,6 +39,8 @@ export function wrapEvalCode(code: string): string {
   return `return (async () => { ${trimmed} })()`
 }
 
+const isWindowRealm = typeof Window !== 'undefined' && globalThis instanceof Window
+
 type AsyncFunctionConstructor = new (...args: string[]) => (...args: unknown[]) => Promise<unknown>
 
 /**
@@ -46,6 +48,8 @@ type AsyncFunctionConstructor = new (...args: string[]) => (...args: unknown[]) 
  * `openpencil` global, what OpenPencil adds to it, both over the same document.
  */
 export function compileScript(code: string): (figma: FigmaAPI) => Promise<unknown> {
+  if (isWindowRealm)
+    throw new Error('The editor only accepts design tools and sandboxed Design JSX.')
   const AsyncFunction = Object.getPrototypeOf(async () => undefined)
     .constructor as AsyncFunctionConstructor
   const run = new AsyncFunction('figma', 'openpencil', wrapEvalCode(code))

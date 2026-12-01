@@ -1,3 +1,4 @@
+import { invokeShell } from '@nimiplatform/kit/shell/renderer/bridge'
 import { invoke } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
 
@@ -27,7 +28,12 @@ const sfSymbols = createSFSymbolsProvider(
         catalogue: () => invoke<string | null>('sf_symbols_catalogue'),
         render: (request) => invoke<string | null>('sf_symbols_render', { request })
       }
-    : null
+    : typeof window !== 'undefined' && window.openPencilDesktop?.platform === 'darwin'
+      ? {
+          catalogue: () => invokeShell<string | null>('openpencil.symbols.catalogue'),
+          render: (request) => invokeShell<string | null>('openpencil.symbols.render', { request })
+        }
+      : null
 )
 
 /** How the app reaches icon sets' files on a CDN, as it reaches web fonts. */

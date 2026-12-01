@@ -12,6 +12,10 @@ function ignoreMarkdownOutsideSource(path: string): boolean {
 
 export const WATCH_IGNORED = [
   '**/desktop/**',
+  '**/.nimi/local/**',
+  '**/dist/**',
+  '**/dist-web/**',
+  '**/dist-electron*/**',
   '**/packages/cli/**',
   '**/packages/mcp/**',
   '**/packages/docs/**',

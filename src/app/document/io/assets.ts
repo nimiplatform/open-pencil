@@ -10,7 +10,19 @@ import type { ReadDocumentInput } from '@open-pencil/core/io'
  * (`read_document_asset`). A browser
  * has no path to read beside, so documents opened there get none.
  */
-export function documentAssetReader(path: string | undefined): ReadDocumentInput['readAsset'] {
+declare global {
+  interface Window {
+    openPencilDesktop?: {
+      platform: string
+      onAssociatedDocument: (notify: () => void) => () => void
+      readDocumentAsset: (file: File, relative: string) => Promise<Uint8Array | null>
+    }
+  }
+}
+
+export function documentAssetReader(path: string | undefined, file?: File): ReadDocumentInput['readAsset'] {
+  const desktop = typeof window !== 'undefined' && window.openPencilDesktop
+  if (desktop && file) return (relative) => desktop.readDocumentAsset(file, relative)
   if (!IS_TAURI || !path) return undefined
   return async (relative) => {
     const bytes = await invoke<ArrayBuffer>('read_document_asset', {

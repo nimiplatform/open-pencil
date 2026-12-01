@@ -1,6 +1,6 @@
 {
   "name": "open-pencil-app",
-  "version": "0.18.0-beta.1",
+  "version": "0.18.0-beta.1.nimi.1",
   "private": true,
   "license": "MIT",
   "workspaces": [
@@ -71,9 +71,9 @@
   ],
   "type": "module",
   "scripts": {
-    "postinstall": "bun tools/release/fork-releases/src/cli.ts fetch",
+    "postinstall": "bun tools/release/fork-releases/src/cli.ts fetch && install-electron --no",
     "fork:pin": "bun tools/release/fork-releases/src/cli.ts pin",
-    "dev": "vite",
+    "dev": "nimi-app dev --shell electron",
     "dev:portless": "portless run vite",
     "cloud:admin": "bun tools/ci/cloud-deploy/src/admin.ts",
     "cloud:dev": "bun tools/dev/cloud/src/index.ts up",
@@ -156,7 +156,19 @@
     "generate:icons": "bun tools/generate/brand/src/cli.ts generate",
     "check:icons": "bun tools/generate/brand/src/cli.ts check",
     "generate:tauri-menu": "bun tools/generate/tauri-menu/src/generate.ts",
-    "check:tools": "bun tools/checks/test-types/src/index.ts tools"
+    "check:tools": "bun tools/checks/test-types/src/index.ts tools",
+    "dev:renderer": "vite --mode nimi-desktop --host 127.0.0.1 --port 1467 --strictPort",
+    "dev:web": "nimi-app dev --platform web",
+    "dev:web-renderer": "vite --config vite.web.config.ts --mode nimi-web",
+    "build:renderer:desktop": "pnpm run build:packages && vite build --mode nimi-desktop",
+    "build:web:release": "pnpm run build:packages && vite build --config vite.web.config.ts --mode web-release",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
+    "build:electron:production": "pnpm run build:renderer:desktop && pnpm run build:electron && node scripts/package-electron-production.mjs",
+    "test:app": "pnpm run typecheck && pnpm run test:unit",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.106",
@@ -270,9 +282,12 @@
     "vue-router": "^5.3.1",
     "y-indexeddb": "^9.0.12",
     "y-protocols": "^1.0.7",
-    "yaml": "^2.9.0",
+    "yaml": "^2.9.1",
     "yjs": "^13.6.32",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "@nimiplatform/sdk-adapter-vercel-ai": "0.8.0-rc.4",
+    "@nimiplatform/sdk": "^0.24.0-rc.14",
+    "@nimiplatform/kit": "^0.24.0-rc.23"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "^2.6.0",
@@ -319,7 +334,7 @@
     "@wdio/spec-reporter": "9.30.1",
     "@wdio/tauri-service": "1.3.0",
     "cloudflare-redirect-parser": "^1.0.0",
-    "esbuild": "^0.27.7",
+    "esbuild": "^0.28.2",
     "eslint-plugin-compat": "^7.0.2",
     "expect-webdriverio": "5.7.0",
     "fake-indexeddb": "^6.2.5",
@@ -351,16 +366,22 @@
     "unplugin-raw": "^0.7.0",
     "unplugin-vue": "^7.2.0",
     "unplugin-vue-components": "^31.1.0",
-    "vite": "8.1.4",
+    "vite": "^8.3.8",
     "vite-plugin-pwa": "^1.3.0",
     "vue-tsc": "3.3.11",
-    "webmcp-types": "^0.1.10",
+    "webmcp-types": "0.1.10",
     "workbox-expiration": "^7.4.1",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1",
     "workbox-window": "^7.4.1",
-    "ws": "^8.21.3"
+    "ws": "^8.21.3",
+    "bun": "1.4.4",
+    "electron": "^45.4.1",
+    "@electron/packager": "^20.3.0",
+    "pngjs": "^7.0.0",
+    "@nimiplatform/app-tools": "^0.16.0-rc.22",
+    "@nimiplatform/nimi-coding": "0.7.1"
   },
   "overrides": {
     "@codemirror/view": "6.43.9",
@@ -368,8 +389,10 @@
     "protobufjs": "7.5.5",
     "websocket-driver": "0.7.5"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "pnpm@10.34.7",
   "patchedDependencies": {
     "unifont@1.0.3": "patches/unifont@1.0.3.patch"
-  }
+  },
+  "main": "dist-electron/main.js",
+  "author": "Danila Poyarkov and OpenPencil contributors"
 }

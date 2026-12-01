@@ -503,6 +503,7 @@
     "happy-dom": "^20.14.6",
     "tsdown": "^0.22.14",
     "unplugin-raw": "^0.7.0",
-    "unplugin-vue": "^7.2.0"
+    "unplugin-vue": "^7.2.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

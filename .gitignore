@@ -112,3 +112,10 @@ packages/scene-graph/wasm/
 
 # The release .deb a snap is packed from (packaging/snap/snapcraft.yaml)
 /packaging/snap/*.deb
+
+/.nimi/local/
+
+/dist-web/
+/dist-electron/
+/dist-electron-package/
+/nimi-web-*.zip

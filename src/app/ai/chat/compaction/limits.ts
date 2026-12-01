@@ -1,17 +1,10 @@
+import { runtimeAIConfigStructToJson } from '@nimiplatform/kit/core/sdk-contract'
 import { computedAsync } from '@vueuse/core'
 import type { UIMessage } from 'ai'
 import { computed, type Ref } from 'vue'
 
-import { providerKind, type AIProviderID } from '@open-pencil/core/constants'
-
 import { contextTokensOf, usageOf } from '@/app/ai/chat/metadata'
-import { resolveModelsDevModel } from '@/app/ai/models/catalog'
-import { resolveLanguageModelID } from '@/app/ai/models/language-model'
-import { resolveProviderModel } from '@/app/ai/models/reasoning/floors'
-import { designModelConnection, designModelProfile } from '@/app/ai/models/store'
-import type { ResolvedAIModelRole } from '@/app/ai/models/types'
-import { cloudContextWindow } from '@/app/ai/providers/openpencil/context'
-import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
+import { captureNimiScope } from '@/app/nimi/session'
 
 import { compactionOf, messagesSinceCompaction } from './marker'
 
@@ -21,43 +14,23 @@ export interface ContextLimits {
   maxOutputTokens: number
 }
 
-/** A model's context window from its catalog: Cloud's for its own service, else the provider's. */
-async function contextWindowOf(
-  providerID: AIProviderID,
-  modelID: string,
-  cloudWorkspaceId: string | undefined
-): Promise<number | undefined> {
-  if (providerID === OPENPENCIL_AI_PROVIDER) {
-    return cloudWorkspaceId ? cloudContextWindow(cloudWorkspaceId, modelID) : undefined
-  }
-  const listed = await resolveProviderModel(providerID, modelID)
-  return listed?.contextWindow ?? (await resolveModelsDevModel(providerID, modelID))?.contextWindow
-}
-
-/**
- * A model's limits, when the chat calls it itself and its catalog gives a window. Agents keep
- * their own context.
- */
-export async function contextLimitsOf({
-  connection,
-  profile
-}: Pick<ResolvedAIModelRole, 'connection' | 'profile'>): Promise<ContextLimits | null> {
-  const providerID = connection.providerID
-  if (providerKind(providerID) !== 'api') return null
-  const modelID = resolveLanguageModelID({
-    providerID,
-    modelID: profile.modelID,
-    customModelID: profile.customModelID
-  })
-  const contextWindow = await contextWindowOf(providerID, modelID, connection.cloudWorkspaceId)
-  return contextWindow ? { contextWindow, maxOutputTokens: profile.maxOutputTokens } : null
-}
-
-/** The Design model's limits, which the conversation's requests fill. */
+/** An exact context window is available on supported Nimi routes. */
 export async function designContextLimits(): Promise<ContextLimits | null> {
-  const profile = designModelProfile.value
-  const connection = designModelConnection.value
-  return profile && connection ? contextLimitsOf({ connection, profile }) : null
+  const { client, signal } = captureNimiScope()
+  const { effectiveSelections, config } = await client.aiConfig.get()
+  signal.throwIfAborted()
+  const text = effectiveSelections.find(
+    (selection) => selection.capabilityContract === 'text.generate'
+  )
+  if (text?.state !== 'ready' || !text.contextWindowTokens) return null
+  const intent = config?.capabilities.find(
+    (capability) => capability.capabilityContract === 'text.generate'
+  )
+  const maxOutputTokens = runtimeAIConfigStructToJson(intent?.defaults).maxOutputTokens
+  return {
+    contextWindow: text.contextWindowTokens,
+    maxOutputTokens: typeof maxOutputTokens === 'number' ? maxOutputTokens : 0
+  }
 }
 
 /**
@@ -128,17 +101,7 @@ export function contextTokensSinceCompaction(messages: readonly UIMessage[]): nu
 
 /** How full the Design model's context is for `messages`, for the chat's context meter. */
 export function useChatContext(messages: Ref<readonly UIMessage[]>) {
-  const limits = computedAsync(
-    () => {
-      // Read before the await, so the meter follows a change of model.
-      void designModelProfile.value?.modelID
-      void designModelProfile.value?.customModelID
-      void designModelConnection.value?.providerID
-      return designContextLimits()
-    },
-    null,
-    { onError: () => undefined }
-  )
+  const limits = computedAsync(designContextLimits, null, { onError: () => undefined })
   const used = computed(() => contextTokensSinceCompaction(messages.value))
   const ratio = computed(() =>
     limits.value && used.value !== null ? used.value / limits.value.contextWindow : null

@@ -1,6 +1,6 @@
 import { filename } from 'pathe/utils'
 
-import { BUILTIN_IO_FORMATS, IORegistry } from '@open-pencil/core/io'
+import { BUILTIN_IO_FORMATS, IORegistry, type ReadDocumentInput } from '@open-pencil/core/io'
 import type { DesignViewport } from '@open-pencil/dom-css'
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { createDeferred } from '@open-pencil/std/async'
@@ -43,6 +43,7 @@ export interface OpenedWebPage {
 }
 
 export interface OpenInTabOptions {
+  readAsset?: ReadDocumentInput['readAsset']
   /** The file the browser granted, which saving writes back to. */
   handle?: FileSystemFileHandle
   /** Where the file lives: a desktop path, or the address a browser document came from. */
@@ -62,7 +63,7 @@ export interface OpenInTabOptions {
  */
 export async function openFileInNewTab(
   file: File,
-  { handle, path, webPage, signal }: OpenInTabOptions = {}
+  { handle, path, webPage, signal, readAsset }: OpenInTabOptions = {}
 ): Promise<EditorStore> {
   const domImport = webPage !== undefined || isDOMImportFile(file)
   const identity: DocumentSourceIdentity = {
@@ -137,7 +138,7 @@ export async function openFileInNewTab(
           name: file.name,
           mimeType: file.type || undefined,
           data: new Uint8Array(await file.arrayBuffer()),
-          readAsset: documentAssetReader(path)
+          readAsset: readAsset ?? documentAssetReader(path, file)
         },
         { icons: appIcons }
       )

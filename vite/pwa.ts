@@ -8,8 +8,9 @@ export function chunkFileNames({ moduleIds }: { moduleIds: string[] }) {
   return shikiData ? 'assets/shiki/[name]-[hash].js' : 'assets/[name]-[hash].js'
 }
 
-export function openPencilPwaPlugin() {
+export function openPencilPwaPlugin(disable = false) {
   return VitePWA({
+    disable,
     // A new version waits until the person reloads (`src/app/shell/updater/web.ts`): the page
     // keeps its own version's files meanwhile, which a deploy may have removed from the server.
     registerType: 'prompt',

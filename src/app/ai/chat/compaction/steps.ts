@@ -6,7 +6,6 @@ import { compactAutomatically } from '@/app/ai/chat/preferences'
 
 import { autoCompactAt, designContextLimits, summaryBudget, type ContextLimits } from './limits'
 import { compactionOf, summaryText, type StepCompaction } from './marker'
-import { summaryWriter, type SummaryWriter } from './model'
 import { summarizeModelMessages } from './summarize'
 
 /** What `work` gives, or null when the reply is stopped first: a stalled lookup must not hold it open. */
@@ -40,9 +39,7 @@ interface StepState {
  */
 export function createStepCompaction(
   model: LanguageModel,
-  contextLimits: () => Promise<ContextLimits | null> = designContextLimits,
-  /** Who writes the summaries, given the reply's own model and limits. */
-  summaryWriterFor: (conversation: SummaryWriter) => Promise<SummaryWriter> = summaryWriter
+  contextLimits: () => Promise<ContextLimits | null> = designContextLimits
 ) {
   let limits: ContextLimits | null = null
   let abortSignal: AbortSignal | undefined
@@ -77,13 +74,10 @@ export function createStepCompaction(
     if (last <= 0) return undefined
     let summary: string
     try {
-      // The request is sized for the model that writes it, whose window may be the smaller.
-      const writer = await unlessStopped(summaryWriterFor({ model, limits }), abortSignal)
-      if (!writer) return undefined
       summary = await summarizeModelMessages(messages.slice(0, last), {
-        model: writer.model,
+        model,
         summaryFirst,
-        budget: writer.limits ? summaryBudget(writer.limits) : undefined,
+        budget: summaryBudget(limits),
         abortSignal
       })
     } catch {

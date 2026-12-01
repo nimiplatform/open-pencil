@@ -409,7 +409,7 @@ function buildHandle(
   resolvedSocketPath: string | null,
   actualHttpPort: number,
   authToken: string | null,
-  startedAt: string,
+  startedAt: string | null,
   filesPort: number
 ): ServerHandle {
   // Promise-based lock ensures idempotency even under concurrent calls:
@@ -426,7 +426,7 @@ function buildHandle(
         // Stop advertising this process before the slower WebSocket grace
         // period. This also makes signal-driven shutdown resilient when a
         // parent process exits before all clients finish closing.
-        await cleanupDiscovery(authToken, resolvedSocketPath, actualHttpPort, startedAt, filesPort)
+        if (startedAt !== null) await cleanupDiscovery(authToken, resolvedSocketPath, actualHttpPort, startedAt, filesPort)
       } catch (error) {
         errors.push(error)
       }
@@ -455,6 +455,7 @@ export async function startServer(options: ServerOptions = {}): Promise<ServerHa
   validateTimeoutOption('appAttachTimeoutMs', options.appAttachTimeoutMs)
   validateTimeoutOption('appWaitTimeoutMs', options.appWaitTimeoutMs)
   validateTimeoutOption('sessionIdleTimeoutMs', options.sessionIdleTimeoutMs)
+  if (options.privateTcpEndpoint && !options.withTcp) throw new Error('A private TCP endpoint requires TCP')
   const ctx = await buildServerContext(options)
 
   // Wire shared connection handling BEFORE starting listeners so that
@@ -465,9 +466,9 @@ export async function startServer(options: ServerOptions = {}): Promise<ServerHa
   // A server off the default port keeps its own socket and discovery file, so it runs beside one
   // on the default port (`getSocketPath`).
   const filesPort = ctx.withTcp ? ctx.httpPort : 0
-  let startedAt: string
+  let startedAt: string | null = null
   try {
-    state.socketResult = await startSocketListener(
+    if (!options.privateTcpEndpoint) state.socketResult = await startSocketListener(
       ctx.app,
       ctx.wss,
       options.socketPath ?? null,
@@ -484,7 +485,7 @@ export async function startServer(options: ServerOptions = {}): Promise<ServerHa
       )
     }
 
-    startedAt = await tryWriteDiscovery(
+    if (!options.privateTcpEndpoint) startedAt = await tryWriteDiscovery(
       resolvedSocketPath,
       actualHttpPort,
       ctx.authToken,

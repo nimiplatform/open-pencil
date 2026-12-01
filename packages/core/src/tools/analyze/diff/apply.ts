@@ -1,12 +1,11 @@
 import { difference, groupBy, isEqual, pickBy, uniq } from 'es-toolkit'
 
 import {
-  buildComponent,
-  createElement,
+  evaluateJSXTree,
   DESIGN_JSX_SUPPORTED_PROPERTIES,
-  jsxNodeFields,
+  jsxNodeFieldsFromTree,
   parseJSXAttributes,
-  resolveToTree,
+  type TreeNode,
   sceneNodeAttributes,
   type JSXAttributeSource
 } from '@open-pencil/design-jsx'
@@ -50,7 +49,7 @@ interface Placement {
   parentId: string
   index: number
   ids?: string[]
-  jsx?: string
+  tree?: TreeNode
 }
 
 /** A checked operation, with what committing it needs. */
@@ -103,15 +102,19 @@ function staleValues(
 }
 
 /** The fields and bindings that change between two attribute sets of one node. */
-function nodeUpdate(
+async function nodeUpdate(
   graph: SceneGraph,
   node: SceneNode,
   before: JSXAttributeSource[],
   after: JSXAttributeSource[]
-): NodeUpdate {
+): Promise<NodeUpdate> {
   const parentId = node.parentId ?? ''
-  const from = jsxNodeFields(graph, node.type, before, parentId)
-  const to = jsxNodeFields(graph, node.type, after, parentId)
+  const fields = async (attributes: JSXAttributeSource[]) => {
+    const source = `<Frame ${attributes.map((attribute) => attribute.source).join(' ')} />`
+    const tree = await evaluateJSXTree(source)
+    return jsxNodeFieldsFromTree(graph, node.type, tree, parentId)
+  }
+  const [from, to] = await Promise.all([fields(before), fields(after)])
   return {
     id: node.id,
     fields: pickBy(to.fields, (value, key) => !isEqual(from.fields[key], value)),
@@ -122,11 +125,11 @@ function nodeUpdate(
   }
 }
 
-function planUpdate(
+async function planUpdate(
   graph: SceneGraph,
   operation: Extract<DiffOperation, { kind: 'update' }>,
   force: boolean
-): Plan {
+): Promise<Plan> {
   const node = editableNode(graph, operation.id)
   if (typeof node === 'string') return failed(operation, node)
   const attributes = sceneNodeAttributes(node.id, graph)
@@ -144,7 +147,7 @@ function planUpdate(
     for (const { name, source } of added) target.set(name, source)
     const toSources = (map: Map<string, string>) =>
       [...map].map(([name, source]) => ({ name, source }))
-    const update = nodeUpdate(graph, node, attributes, toSources(target))
+    const update = await nodeUpdate(graph, node, attributes, toSources(target))
     const changes = uniq([...removed, ...added].map((attribute) => attribute.name))
     const empty =
       Object.keys(update.fields).length === 0 &&
@@ -157,23 +160,27 @@ function planUpdate(
   }
 }
 
-function planAdd(graph: SceneGraph, operation: Extract<DiffOperation, { kind: 'add' }>): Plan {
+async function planAdd(
+  graph: SceneGraph,
+  operation: Extract<DiffOperation, { kind: 'add' }>
+): Promise<Plan> {
   const parent = editableNode(graph, operation.parentId)
   if (typeof parent === 'string') return failed(operation, parent)
   if (!operation.jsx.trim()) return failed(operation, 'Added node has no JSX')
   try {
-    // Evaluate now so invalid JSX fails before anything changes.
-    if (!resolveToTree(createElement(buildComponent(operation.jsx), null))) {
-      return failed(operation, 'Added JSX renders nothing')
-    }
+    const tree = await evaluateJSXTree(operation.jsx)
+    const place = { parentId: parent.id, index: operation.index, tree }
+    return { result: { path: operation.path, id: null, status: 'added' }, place }
   } catch (error) {
     return failed(operation, errorMessage(error))
   }
-  const place = { parentId: parent.id, index: operation.index, jsx: operation.jsx }
-  return { result: { path: operation.path, id: null, status: 'added' }, place }
 }
 
-function planOperation(graph: SceneGraph, operation: DiffOperation, force: boolean): Plan {
+function planOperation(
+  graph: SceneGraph,
+  operation: DiffOperation,
+  force: boolean
+): Plan | Promise<Plan> {
   switch (operation.kind) {
     case 'update':
       return planUpdate(graph, operation, force)
@@ -194,12 +201,14 @@ function planOperation(graph: SceneGraph, operation: DiffOperation, force: boole
 }
 
 /** Check every operation against the document without changing it. */
-export function planOperations(
+export async function planOperations(
   graph: SceneGraph,
   operations: DiffOperation[],
   force: boolean
-): Plan[] {
-  return operations.map((operation) => planOperation(graph, operation, force))
+): Promise<Plan[]> {
+  const plans: Plan[] = []
+  for (const operation of operations) plans.push(await planOperation(graph, operation, force))
+  return plans
 }
 
 function commitUpdate(graph: SceneGraph, update: NodeUpdate): void {
@@ -220,13 +229,13 @@ type Placed = Plan & { place: Placement }
  */
 async function renderAdditions(figma: FigmaAPI, plans: Placed[]): Promise<boolean> {
   const { designJSXRenderer } = await graphOf(figma).waitOutsideEdit(import('#core/design-jsx'))
-  const { renderJSX } = designJSXRenderer(figma.icons)
+  const { renderRoots } = designJSXRenderer(figma.icons)
   const rendered: string[] = []
   for (const plan of plans) {
-    const { jsx, parentId } = plan.place
-    if (jsx === undefined) continue
+    const { tree, parentId } = plan.place
+    if (tree === undefined) continue
     try {
-      const results = await renderJSX(graphOf(figma), jsx, { parentId })
+      const results = await renderRoots(graphOf(figma), tree, { parentId })
       plan.place.ids = results.map((result) => result.id)
       plan.result.id = results[0].id
       appendAll(rendered, plan.place.ids)
@@ -234,7 +243,7 @@ async function renderAdditions(figma: FigmaAPI, plans: Placed[]): Promise<boolea
       plan.result.status = 'failed'
       plan.result.error = errorMessage(error)
       for (const id of rendered.toReversed()) graphOf(figma).deleteNode(id)
-      for (const other of plans) if (other.place.jsx !== undefined) other.result.id = null
+      for (const other of plans) if (other.place.tree !== undefined) other.result.id = null
       return false
     }
   }
@@ -267,7 +276,7 @@ export async function applyOperations(
   operations: DiffOperation[],
   options: ApplyOptions
 ): Promise<ApplyResult[]> {
-  const plans = planOperations(graphOf(figma), operations, options.force)
+  const plans = await planOperations(graphOf(figma), operations, options.force)
   const results = () => plans.map((plan) => plan.result)
   if (options.dryRun || plans.some((plan) => plan.result.status === 'failed')) return results()
   const placed = plans.filter((plan): plan is Placed => !!plan.place)

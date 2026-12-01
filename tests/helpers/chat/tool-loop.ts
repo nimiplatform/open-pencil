@@ -73,11 +73,9 @@ export async function injectToolLoopTransport(page: Page): Promise<void> {
     api.setChatTransport(() =>
       createToolLoopTransport({
         store,
-        providerID: 'openai',
+        signal: new AbortController().signal,
         model,
-        effectiveModelID: 'scripted',
-        maxOutputTokens: 1000,
-        thinkingLevel: () => 'default'
+        effectiveModelID: 'scripted'
       })
     )
   })

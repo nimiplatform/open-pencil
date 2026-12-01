@@ -22,10 +22,10 @@ const exchange: UIMessage[] = [
 ]
 
 /** A Fast tasks model of `kind` that names the conversation `answer`, recording what it was asked. */
-function fastModel(answer: string | Error, kind: AIModelRuntime['kind'] = 'direct') {
+function fastModel(answer: string | Error) {
   const asked: ModelQuestion[] = []
   const dependencies: TitleDependencies = {
-    fastTasks: async () => asDouble<AIModelRuntime>({ kind }),
+    fastTasks: async () => asDouble<AIModelRuntime>({ signal: new AbortController().signal }),
     ask: asDouble<TitleDependencies['ask']>(
       async (_runtime: AIModelRuntime, question: ModelQuestion) => {
         asked.push(question)
@@ -47,22 +47,10 @@ describe('a conversation’s title', () => {
     expect(fast.asked[0]?.text).toContain('I set all three cards to fill.')
   })
 
-  test('is asked of a coding agent on Fast tasks the same way', async () => {
-    const fast = fastModel('Pricing cards', 'acp')
-    expect(await conversationTitle(exchange, fast.dependencies)).toBe('Pricing cards')
-    expect(fast.asked).toHaveLength(1)
-  })
-
   test('stays the first message when no model is assigned to Fast tasks', async () => {
     const fast = fastModel('Unused')
     const dependencies = { ...fast.dependencies, fastTasks: async () => null }
     expect(await conversationTitle(exchange, dependencies)).toBeNull()
-    expect(fast.asked).toEqual([])
-  })
-
-  test('stays the first message for Pi, which takes no question outside a chat', async () => {
-    const fast = fastModel('Unused', 'harness')
-    expect(await conversationTitle(exchange, fast.dependencies)).toBeNull()
     expect(fast.asked).toEqual([])
   })
 

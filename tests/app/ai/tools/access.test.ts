@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test'
 import { simulateReadableStream, type UIMessage } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 
+import { configurableAITools } from '@/app/ai/tools/catalog'
 import { aiToolOverrides } from '@/app/ai/tools/preferences'
 import { createToolLoopTransport } from '@/app/ai/transports/tool-loop'
 import { createEditorStore } from '@/app/editor/session/create'
@@ -35,11 +36,9 @@ test('a reused AI transport refreshes actual request tools for each message', as
     aiToolOverrides.value = {}
     const transport = createToolLoopTransport({
       store,
-      providerID: 'openai',
+      signal: new AbortController().signal,
       model,
-      effectiveModelID: 'test',
-      maxOutputTokens: 100,
-      thinkingLevel: () => 'default'
+      effectiveModelID: 'test'
     })
     async function send(history: UIMessage[] = []) {
       const stream = await transport.sendMessages({
@@ -87,6 +86,10 @@ test('a reused AI transport refreshes actual request tools for each message', as
       }
     ])
     expect(next).not.toContain('get_current_page')
+    expect(model.doStreamCalls).toHaveLength(3)
+    expect(next).not.toContain('eval')
+    aiToolOverrides.value = Object.fromEntries(configurableAITools.map(({ name }) => [name, true]))
+    await expect(send()).rejects.toThrow()
     expect(model.doStreamCalls).toHaveLength(3)
   } finally {
     aiToolOverrides.value = previous

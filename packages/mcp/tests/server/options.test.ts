@@ -146,6 +146,28 @@ test('MCP exposure exclusions apply to both descriptors and registered tools', a
 })
 
 describe('startServer option validation', () => {
+  test('an embedded TCP endpoint leaves another server’s discovery and socket alone', async () => {
+    const discovery = join(SOCKET_DIR, 'private-endpoint-discovery.json')
+    const original = process.env.OPENPENCIL_MCP_DISCOVERY_PATH
+    await mkdir(SOCKET_DIR, { recursive: true })
+    await writeFile(discovery, 'existing discovery')
+    process.env.OPENPENCIL_MCP_DISCOVERY_PATH = discovery
+    try {
+      const handle = await startServer({ withTcp: true, privateTcpEndpoint: true, httpPort: 0 })
+      try {
+        expect(handle.socketPath).toBeNull()
+        expect(handle.httpPort).toBeGreaterThan(0)
+        expect(await readFile(discovery, 'utf8')).toBe('existing discovery')
+      } finally {
+        await handle.close()
+      }
+      expect(await readFile(discovery, 'utf8')).toBe('existing discovery')
+    } finally {
+      if (original === undefined) delete process.env.OPENPENCIL_MCP_DISCOVERY_PATH
+      else process.env.OPENPENCIL_MCP_DISCOVERY_PATH = original
+    }
+  })
+
   test('rejects an app wait timeout that is not a safe non-negative integer', async () => {
     await expect(startServer({ appWaitTimeoutMs: -1 })).rejects.toThrow(RangeError)
     await expect(startServer({ appWaitTimeoutMs: 1.5 })).rejects.toThrow(

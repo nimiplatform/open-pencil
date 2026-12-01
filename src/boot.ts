@@ -20,6 +20,8 @@ import { reportBootFailure } from '@/app/shell/support/gate'
 import { toast } from '@/app/shell/ui'
 import { IS_TAURI } from '@/constants'
 
+import { installEditorJSXSandbox } from '@/app/code/sandbox/install'
+
 import App from './App.vue'
 import router from './router'
 
@@ -29,6 +31,7 @@ import router from './router'
  * evaluates the app bundle and can still show the gate's guidance.
  */
 export async function boot(): Promise<void> {
+  installEditorJSXSandbox()
   registerInterfaceFont()
   if (IS_TAURI) {
     installNativeFigArchives()

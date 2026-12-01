@@ -3,6 +3,7 @@ import { APICallError, StreamProviderError } from 'ai'
 import { errorMessage } from '@open-pencil/std/errors'
 
 import { AgentNotInstalledError } from '@/app/ai/agents/setup/readiness'
+import { scrubDiagnosticText } from '@/app/diagnostics/scrub'
 
 export type AIChatFailureReason =
   | 'authentication'
@@ -143,6 +144,22 @@ function signInFailureReason(reason: AIChatFailureReason): AIChatFailureReason {
   return reason
 }
 
+export function nimiFailureDetail(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const code =
+    'reasonCode' in error && typeof error.reasonCode === 'string'
+      ? error.reasonCode
+      : 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : ''
+  const hint = 'actionHint' in error && typeof error.actionHint === 'string' ? error.actionHint : ''
+  const message = 'message' in error && typeof error.message === 'string' ? error.message : ''
+  const detail = [code, hint, message]
+    .filter(Boolean)
+    .map((field) => scrubDiagnosticText(field).slice(0, 240))
+  return [...new Set(detail)].join(' · ') || undefined
+}
+
 export function classifyAIChatError(
   error: unknown,
   { signInOnly = false }: { signInOnly?: boolean } = {}
@@ -153,7 +170,7 @@ export function classifyAIChatError(
   const reason = failureReason(error)
   return {
     reason: signInOnly ? signInFailureReason(reason) : reason,
-    detail: errorMessage(error),
+    detail: nimiFailureDetail(error),
     statusCode: providerErrorStatus(error) ?? undefined,
     // A provider error after the stream starts arrives as StreamProviderError, not APICallError.
     retryable:

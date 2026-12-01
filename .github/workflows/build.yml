@@ -31,6 +31,7 @@ env:
 
 jobs:
   plan:
+    if: github.repository == 'open-pencil/open-pencil'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

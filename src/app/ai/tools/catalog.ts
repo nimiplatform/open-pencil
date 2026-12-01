@@ -39,7 +39,9 @@ const defaultNames = new Set([
   ...ALL_TOOLS.filter((tool) => tool.documentKinds).map((tool) => tool.name)
 ])
 
-export const aiToolDefinitions = ALL_TOOLS.filter((tool) => isToolExposed(tool, 'ai'))
+export const aiToolDefinitions = ALL_TOOLS.filter(
+  (tool) => isToolExposed(tool, 'ai') && !tool.capabilities.includes('code:execute')
+)
 
 export const configurableAITools: ToolAccessEntry[] = aiToolDefinitions.map((tool) => ({
   name: tool.name,

@@ -22,7 +22,6 @@ import { createRecordedModel, type StreamPace } from './recorded-model'
  * reads at an easy pace. A whole turn takes about ten seconds.
  */
 const PACE: StreamPace = { start: 500, reasoning: 35, word: 110, pause: 500, argument: 55 }
-const OUTPUT_TOKEN_LIMIT = 4096
 
 export interface RecordedChatCopy {
   request: string
@@ -73,11 +72,9 @@ export function useRecordedChat(store: EditorStore, copy: () => RecordedChatCopy
     chat.value = new Chat<UIMessage>({
       transport: createToolLoopTransport({
         store,
-        providerID: 'openai',
+        signal: new AbortController().signal,
         model,
-        effectiveModelID: model.modelId,
-        maxOutputTokens: OUTPUT_TOKEN_LIMIT,
-        thinkingLevel: () => 'off'
+        effectiveModelID: model.modelId
       })
     })
     await chat.value.sendMessage({ text: request })

@@ -44,7 +44,8 @@ export function automationFiles(automationURL: string, token: string): Automatio
 export function connectAutomation(
   getStore: () => EditorStore,
   authToken: string | null,
-  automationURL: string
+  automationURL: string,
+  designShare?: 'document' | 'selection'
 ) {
   const token = authToken ?? randomHex(32)
   let ws: WebSocket | null = null
@@ -111,6 +112,10 @@ export function connectAutomation(
         const call = { controller, socket }
         running.set(msg.id, call)
         try {
+          if (designShare) {
+            const { checkSharedDesignCommand } = await import('./shared-design')
+            checkSharedDesignCommand(designShare, msg.command, msg.args)
+          }
           const result = await handleAutomationRequest(
             getStore(),
             msg.command,
@@ -150,7 +155,7 @@ export function connectAutomation(
         sessionSockets.delete(id)
         endAgentSession(id)
       }
-      if (intentionalDisconnect || event.code === 1000) return
+      if (intentionalDisconnect || designShare || event.code === 1000) return
       console.warn('[Automation] WebSocket closed:', `code=${event.code} reason=${event.reason}`)
       scheduleReconnect()
     }
@@ -162,6 +167,7 @@ export function connectAutomation(
   }
 
   function scheduleReconnect() {
+    if (designShare) return
     clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
   }

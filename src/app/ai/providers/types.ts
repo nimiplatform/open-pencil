@@ -1,5 +1,3 @@
-import type { LanguageModel } from 'ai'
-
 import type { AIProviderID } from '@open-pencil/core/constants'
 
 import type { FetchFunction } from '@/app/http/types'
@@ -23,8 +21,4 @@ export type ModelProviderRuntime = {
   fetch?: FetchFunction
   /** Lets a provider whose sign-in refreshes keep the new credential. */
   credentials?: ModelCredentialStore
-}
-
-export interface ModelProviderAdapter {
-  create(config: ModelConfig, runtime: ModelProviderRuntime): LanguageModel
 }

@@ -15,7 +15,6 @@ import {
   modelConnectionCredentialRef,
   modelCredentialRevision
 } from '@/app/ai/models'
-import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
 import { refreshWebSearchProvider } from '@/app/ai/search'
 import { enabledSkills } from '@/app/ai/skills/library'
 import { cloudAIAvailable } from '@/app/cloud/integration'
@@ -30,7 +29,6 @@ import {
   initializeCredentialMigration
 } from '@/app/settings/credentials/migration'
 import type { CredentialRef, CredentialStatus } from '@/app/settings/credentials/types'
-import { canRunHostProcesses } from '@/app/tauri/capabilities'
 
 export const providerID = designProviderID
 export const modelID = designModelID
@@ -47,19 +45,7 @@ export const isACPProvider = computed(() => providerKind(providerID.value) === '
 export const isHarnessProvider = computed(() => providerKind(providerID.value) === 'harness')
 export const isAgentProvider = computed(() => isACPProvider.value || isHarnessProvider.value)
 
-export const isConfigured = computed(() => {
-  if (isACPProvider.value) return canRunHostProcesses()
-  // Pi can use the CLI's own sign-in, so a key is optional.
-  if (isHarnessProvider.value) return canRunHostProcesses()
-  // Cloud's AI service needs no key: the Home server's sign-in and a workspace stand in for one.
-  if (providerID.value === OPENPENCIL_AI_PROVIDER) {
-    return cloudAIAvailable.value && Boolean(designModelConnection.value?.cloudWorkspaceId)
-  }
-  if (apiKeyStatus.value !== 'configured') return false
-  const needsBaseURL =
-    providerID.value === 'openai-compatible' || providerID.value === 'anthropic-compatible'
-  return !needsBaseURL || Boolean(customBaseURL.value)
-})
+export { nimiAIReady as isConfigured } from '@/app/nimi/session'
 
 async function refreshStatus(reference: CredentialRef): Promise<CredentialStatus> {
   // A key the store cannot read is reported as unavailable rather than rejecting startup.

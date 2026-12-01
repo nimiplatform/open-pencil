@@ -1,51 +1,20 @@
-import type { LanguageModel } from 'ai'
+import { createNimiLocalAppVercelLanguageModel } from '@nimiplatform/sdk-adapter-vercel-ai'
+import { wrapLanguageModel } from 'ai'
 import { ref } from 'vue'
 
-import { acpAgentFor, providerKind } from '@open-pencil/core/constants'
-import type { ACPAgentDef, ReasoningEffort } from '@open-pencil/core/constants'
+import { providerKind } from '@open-pencil/core/constants'
 
-import {
-  createLanguageModel,
-  profileModelID,
-  resolveLanguageModelID
-} from '@/app/ai/models/language-model'
-import { resolveProviderModel } from '@/app/ai/models/reasoning/floors'
-import { modelConnection, resolveAIModelRole } from '@/app/ai/models/store'
-import type { AIModelConnection, AIModelRole, ResolvedAIModelRole } from '@/app/ai/models/types'
-import { cloudModelConfig } from '@/app/ai/providers/openpencil/model'
-import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
+import { modelConnection } from '@/app/ai/models/store'
+import type { AIModelConnection, AIModelRole } from '@/app/ai/models/types'
+import { toolImagesInUserMessage } from '@/app/ai/providers/tool-images'
 import type { ModelCredentialStore } from '@/app/ai/providers/types'
-import { cloudAIClient } from '@/app/cloud/integration'
+import { captureNimiScope } from '@/app/nimi/session'
 import { appCredentialServices } from '@/app/settings/credentials/app'
 import {
   initializeCredentialMigration,
   providerCredentialRef
 } from '@/app/settings/credentials/migration'
 import type { CredentialRef, CredentialStatus } from '@/app/settings/credentials/types'
-
-export type DirectAIModelRuntime = {
-  kind: 'direct'
-  role: ResolvedAIModelRole
-  model: LanguageModel
-  minReasoningEffort?: ReasoningEffort
-}
-
-export type ACPModelRuntime = {
-  kind: 'acp'
-  role: ResolvedAIModelRole
-  agent: ACPAgentDef
-  /** The model the profile names, which the agent's sessions are put on; empty keeps its own. */
-  model: string
-}
-
-export type HarnessModelRuntime = {
-  kind: 'harness'
-  role: ResolvedAIModelRole
-  /** The model the profile names; empty leaves it to the companion's agent. */
-  model: string
-}
-
-export type AIModelRuntime = DirectAIModelRuntime | ACPModelRuntime | HarnessModelRuntime
 
 export function modelConnectionCredentialRef(connection: AIModelConnection): CredentialRef {
   return providerCredentialRef(connection.providerID, connection.credentialProfileId)
@@ -95,67 +64,55 @@ export function modelConnectionCredentialStore(connectionId: string): ModelCrede
   }
 }
 
-/** Cloud's AI service is unavailable: signed out, no service, or no workspace chosen. */
-export class CloudAIUnavailableError extends Error {
-  override readonly name = 'CloudAIUnavailableError'
-
-  constructor() {
-    super('OpenPencil Cloud AI is unavailable')
-  }
+export type AIModelRuntime = {
+  model: ReturnType<typeof wrapLanguageModel>
+  takesImages: boolean
+  signal: AbortSignal
 }
 
-async function openPencilLanguageModel(resolved: ResolvedAIModelRole): Promise<LanguageModel> {
-  const workspaceId = resolved.connection.cloudWorkspaceId ?? ''
-  const client = cloudAIClient(workspaceId)
-  if (!client) throw new CloudAIUnavailableError()
-  const { config, runtime } = cloudModelConfig(client, resolved.profile.modelID, workspaceId)
-  return createLanguageModel(config, runtime)
-}
-
-export async function createAIModelRuntime(role: AIModelRole): Promise<AIModelRuntime | null> {
-  const resolved = resolveAIModelRole(role)
-  if (!resolved) return null
-  if (role === 'design' && !resolved.profile.capabilities.includes('tools')) {
-    throw new Error('The Design model must support tools')
-  }
-  if (role === 'vision' && !resolved.profile.capabilities.includes('vision')) {
-    throw new Error('The Vision model must support image input')
-  }
-  const kind = providerKind(resolved.connection.providerID)
-  if (kind === 'harness') {
-    return { kind, role: resolved, model: profileModelID(resolved.profile) }
-  }
-  if (kind === 'acp') {
-    const agent = acpAgentFor(resolved.connection.providerID)
-    if (!agent) throw new Error(`Unknown ACP agent: ${resolved.connection.providerID}`)
-    return { kind, role: resolved, agent, model: profileModelID(resolved.profile) }
-  }
-
-  if (resolved.connection.providerID === OPENPENCIL_AI_PROVIDER) {
-    return { kind: 'direct', role: resolved, model: await openPencilLanguageModel(resolved) }
-  }
-
-  const apiKey = await resolveModelConnectionAPIKey(resolved.connection.id)
-  if (!apiKey) throw new Error(`Credential is unavailable for the ${role} model role`)
-  const { providerID } = resolved.connection
-  const known = await resolveProviderModel(
-    providerID,
-    resolveLanguageModelID({ providerID, ...resolved.profile })
-  )
-  return {
-    kind: 'direct',
-    role: resolved,
-    minReasoningEffort: known?.minReasoningEffort,
-    model: await createLanguageModel(
-      {
-        providerID: resolved.connection.providerID,
-        apiKey,
-        modelID: resolved.profile.modelID,
-        customModelID: resolved.profile.customModelID,
-        customBaseURL: resolved.connection.customBaseURL,
-        customAPIType: resolved.connection.customAPIType
-      },
-      { credentials: modelConnectionCredentialStore(resolved.connection.id) }
+/** All four editor tasks use the text capability configured for this App in Nimi. */
+export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelRuntime> {
+  const { client, signal } = captureNimiScope()
+  const { record, revision, effectiveSelections } = await client.aiConfig.get()
+  signal.throwIfAborted()
+  const selection = effectiveSelections.find((item) => item.capabilityContract === 'text.generate')
+  if (!selection)
+    throw new Error(
+      'Nimi has no effective text.generate selection. Choose a text model in Nimi settings.'
     )
+  if (selection.state !== 'ready' || !selection.resource) {
+    throw new Error(`Nimi text.generate: ${selection.state}. ${selection.reasons.join(', ')}`)
+  }
+  const resource = selection.resource
+  const features =
+    resource.oneofKind === 'local'
+      ? resource.local.configuredFeatures
+      : resource.oneofKind === 'cloud'
+        ? resource.cloud.target.supportedFeatures
+        : resource.oneofKind === 'external'
+          ? resource.external.target.supportedFeatures
+          : []
+  const protectedModel = createNimiLocalAppVercelLanguageModel({
+    ai: client.ai,
+    executionMode: 'sync',
+    ...(record
+      ? {
+          configuration: {
+            configRef: record.configRef,
+            expectedRevision: revision,
+            ...(resource.oneofKind === 'local'
+              ? {
+                  expectedLocalLoadoutRef: resource.local.loadoutRef,
+                  expectedLocalLoadoutRevision: selection.localLoadoutRevision
+                }
+              : {})
+          }
+        }
+      : {})
+  })
+  return {
+    model: wrapLanguageModel({ model: protectedModel, middleware: toolImagesInUserMessage }),
+    takesImages: features.includes('input.image'),
+    signal
   }
 }

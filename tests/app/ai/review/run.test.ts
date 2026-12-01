@@ -2,17 +2,11 @@ import { describe, expect, test } from 'bun:test'
 
 import type { LanguageModel } from 'ai'
 
-import { ACP_AGENTS } from '@open-pencil/core/constants'
 import { SceneGraph } from '@open-pencil/scene-graph'
 import { expectDefined } from '@open-pencil/test-support/assert'
 import { asDouble } from '@open-pencil/test-support/doubles'
 
-import {
-  askModel,
-  ModelQuestionUnsupportedError,
-  type ModelAnswer,
-  type ModelQuestion
-} from '@/app/ai/models/ask'
+import { type ModelQuestion } from '@/app/ai/models/ask'
 import type { AIModelRuntime } from '@/app/ai/models/runtime'
 import {
   reviewChange,
@@ -48,11 +42,11 @@ function design({ select = true } = {}) {
   return { graph, page, card, button, store, rendered }
 }
 
-function runtime(kind: AIModelRuntime['kind'] = 'direct', capabilities = ['tools', 'vision']) {
+function runtime(takesImages = true) {
   return asDouble<AIModelRuntime>({
-    kind,
     model: asDouble<LanguageModel>({}),
-    role: { profile: { capabilities, maxOutputTokens: 8000, thinkingLevel: 'default' } }
+    signal: new AbortController().signal,
+    takesImages
   })
 }
 
@@ -135,54 +129,25 @@ describe('a design review', () => {
 
   test('judges structure and lint alone for a model without image input', async () => {
     const { store, rendered } = design()
-    const model = reviewer(
-      [{ findings: '- Rename the layers.', zoomInto: [] }],
-      runtime('direct', ['tools'])
-    )
+    const model = reviewer([{ findings: '- Rename the layers.', zoomInto: [] }], runtime(false))
     await reviewDesign(store, {}, model.dependencies)
     expect(rendered).toEqual([])
     expect(model.asked[0]?.images).toEqual([])
   })
 
-  test('takes an agent’s answer as its findings', async () => {
-    const { store } = design()
-    const claude = expectDefined(
-      ACP_AGENTS.find((agent) => agent.id === 'claude-code'),
-      'Claude'
-    )
-    const agent = asDouble<AIModelRuntime>({
-      kind: 'acp',
-      agent: claude,
-      model: 'opus',
-      role: { profile: { capabilities: ['tools', 'vision'], maxOutputTokens: 8000 } }
-    })
-    const review = await reviewDesign(
-      store,
-      {},
-      {
-        createRuntime: async () => agent,
-        ask: asDouble<ReviewDependencies['ask']>(
-          (held: AIModelRuntime, question: ModelQuestion & { answer: ModelAnswer<unknown> }) =>
-            askModel(held, question, { askAgent: async () => '- Align the title.' })
-        )
-      }
-    )
-    expect(review.findings).toBe('- Align the title.')
-  })
-
-  test.each([
-    ['no model holds Review or Design', null, ReviewModelMissingError],
-    ['Pi holds Review', runtime('harness'), ModelQuestionUnsupportedError]
-  ] as const)('is refused when %s', async (_case, held, error) => {
-    const { store } = design()
-    await expect(reviewDesign(store, {}, reviewer([], held).dependencies)).rejects.toBeInstanceOf(
-      error
-    )
-  })
+  test.each([['no model holds Review or Design', null, ReviewModelMissingError]] as const)(
+    'is refused when %s',
+    async (_case, held, error) => {
+      const { store } = design()
+      await expect(reviewDesign(store, {}, reviewer([], held).dependencies)).rejects.toBeInstanceOf(
+        error
+      )
+    }
+  )
 
   test('is refused with a reference for a model that cannot read images', async () => {
     const { store } = design()
-    const model = reviewer([], runtime('direct', ['tools']))
+    const model = reviewer([], runtime(false))
     await expect(
       reviewDesign(store, { references: [REFERENCE] }, model.dependencies)
     ).rejects.toBeInstanceOf(ReviewImagesUnreadableError)
@@ -230,7 +195,7 @@ describe('a review of one change', () => {
   })
 
   test('judges the JSX alone for a model without image input', async () => {
-    const model = reviewer([{ findings: '- Fine.', zoomInto: [] }], runtime('direct', ['tools']))
+    const model = reviewer([{ findings: '- Fine.', zoomInto: [] }], runtime(false))
     await reviewChange(change, {}, model.dependencies)
     expect(model.asked[0]?.images).toEqual([])
   })

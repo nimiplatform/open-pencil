@@ -124,3 +124,15 @@ describe('AI chat failures', () => {
     })
   })
 })
+
+test('keeps the Nimi reason and action without exposing a credential in the URL', () => {
+  const failure = classifyAIChatError(
+    Object.assign(new Error('Unable to use https://example.invalid/route?token=private-value'), {
+      reasonCode: 'MODEL_NOT_READY',
+      actionHint: 'configure_ai_resource'
+    })
+  )
+  expect(failure.detail).toContain('MODEL_NOT_READY')
+  expect(failure.detail).toContain('configure_ai_resource')
+  expect(failure.detail).not.toContain('private-value')
+})

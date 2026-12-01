@@ -1,7 +1,4 @@
 {
-  "vectorization": "Wektoryzacja obrazów",
-  "vectorizationDescription": "Wysyła warstwy obrazów do Recraft, fal.ai lub QuiverAI i zwraca edytowalne wektory. Mogą obowiązywać opłaty dostawcy.",
-  "vectorizeProvider": "Usługa wektoryzacji",
   "stockPhotos": "Zdjęcia stockowe",
   "webSearch": "Wyszukiwanie w sieci",
   "webSearchDescription": "Z własnym kluczem Exa agent AI i agenci korzystający z narzędzi OpenPencil mogą przeszukiwać sieć z dowolnym modelem, a Exa obciąża Ciebie zamiast zużywać środki Cloud.",

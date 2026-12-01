@@ -7,7 +7,7 @@ import type { JSXAttributeSource } from './export'
 import * as React from './mini-react'
 import { buildComponent } from './render'
 import { elementOverrides } from './render/node'
-import { resolveToTree } from './tree'
+import { resolveToTree, type TreeNode } from './tree'
 
 export interface JSXNodeFields {
   /** Every field the attributes describe, with defaults for the ones they leave out. */
@@ -30,6 +30,15 @@ export function jsxNodeFields(
   const source = `<Frame ${attributes.map((attribute) => attribute.source).join(' ')} />`
   const tree = resolveToTree(React.createElement(buildComponent(source), null))
   if (!tree) throw new Error(`Invalid JSX attributes: ${source}`)
+  return jsxNodeFieldsFromTree(graph, nodeType, tree, parentId)
+}
+
+export function jsxNodeFieldsFromTree(
+  graph: SceneGraph,
+  nodeType: NodeType,
+  tree: TreeNode,
+  parentId: string
+): JSXNodeFields {
   const { overrides, bindings } = elementOverrides(graph, nodeType, tree, parentId)
   const defaults = omit(
     createDefaultNode(() => '', nodeType),

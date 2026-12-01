@@ -19,11 +19,14 @@ afterEach(() => {
 
 test('AI catalog includes exposed extended tools while preserving compact defaults', () => {
   expect(configurableAITools.map((tool) => tool.name)).toEqual(
-    ALL_TOOLS.filter((tool) => isToolExposed(tool, 'ai')).map((tool) => tool.name)
+    ALL_TOOLS.filter(
+      (tool) => isToolExposed(tool, 'ai') && !tool.capabilities.includes('code:execute')
+    ).map((tool) => tool.name)
   )
   const defaults = enabledAIToolDefinitions({}, 'design').map((tool) => tool.name)
   for (const tool of CORE_TOOLS) {
-    if (isToolExposed(tool, 'ai')) expect(defaults).toContain(tool.name)
+    if (isToolExposed(tool, 'ai') && !tool.capabilities.includes('code:execute'))
+      expect(defaults).toContain(tool.name)
   }
   expect(defaults).toContain('list_components')
   expect(defaults).toContain('list_libraries')

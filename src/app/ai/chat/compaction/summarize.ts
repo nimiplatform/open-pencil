@@ -150,6 +150,7 @@ export async function summarizeModelMessages(
   const request = (within: number) =>
     generateText({
       model,
+      maxRetries: 0,
       system,
       messages: [
         ...summarySource(messages, { summaryFirst, budget: within }),

@@ -53,7 +53,7 @@ export interface RunTrace {
   startedAt: string
   endedAt?: string
   model: { provider: string; id: string }
-  settings: { maxOutputTokens: number; maxSteps: number; thinking: ThinkingLevel; cache: boolean }
+  settings: { maxOutputTokens?: number; maxSteps: number; thinking: ThinkingLevel; cache: boolean }
   /** Fingerprints of the shared `TraceAsset`s the run used. */
   instructions: string
   tools?: string

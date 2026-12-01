@@ -38,6 +38,9 @@ const HELPER_BINDINGS = DESIGN_JSX_HELPERS.map(
   ({ name }) => `const ${name} = __helpers.${name}`
 ).join('\n')
 
+// Headless hosts can supply viewport dimensions without owning a DOM execution realm.
+const isWindowRealm = typeof Window !== 'undefined' && globalThis instanceof Window
+
 function stripHTMLComments(jsxString: string): string {
   return jsxString.replace(/<!--[\s\S]*?-->/g, '')
 }
@@ -101,6 +104,7 @@ function collectUnsupportedPropWarnings(
  * they may shadow an element or helper name. Works in both Node/Bun and the browser.
  */
 export function buildComponent(jsxString: string, warnings: string[] = []): React.ComponentType {
+  if (isWindowRealm) throw new Error('Browser JSX requires the editor sandbox.')
   const trimmed = stripHTMLComments(jsxString).trim()
 
   const aliases = `
@@ -120,6 +124,23 @@ export function buildComponent(jsxString: string, warnings: string[] = []): Reac
   ) as React.ComponentType
 }
 
+/** A browser host supplies its isolated evaluator before opening a document. */
+let browserEvaluator: ((source: string) => Promise<TreeNode>) | undefined
+
+export function setBrowserJSXEvaluator(evaluate: (source: string) => Promise<TreeNode>) {
+  browserEvaluator = evaluate
+}
+
+export async function evaluateJSXTree(source: string, warnings: string[] = []): Promise<TreeNode> {
+  if (isWindowRealm) {
+    if (!browserEvaluator) throw new Error('The Design JSX sandbox is unavailable.')
+    return browserEvaluator(source)
+  }
+  const tree = resolveToTree(React.createElement(buildComponent(source, warnings), null))
+  if (!tree) throw new Error('JSX must return a design element.')
+  return tree
+}
+
 /**
  * Render a JSX string into the scene graph.
  * Works in both Node/Bun and the browser.
@@ -131,13 +152,7 @@ async function renderJSX<Artwork>(
   options?: RenderJSXOptions
 ): Promise<RenderResult[]> {
   const helperWarnings: string[] = []
-  const Component = buildComponent(jsxString, helperWarnings)
-  const element = React.createElement(Component, null)
-  const tree = resolveToTree(element)
-
-  if (!tree) {
-    throw new Error('JSX must return a Figma element (Frame, Text, etc)')
-  }
+  const tree = await evaluateJSXTree(jsxString, helperWarnings)
 
   const rendered = new Map<TreeNode, SceneNode>()
   const results = await renderRoots(services, graph, tree, {

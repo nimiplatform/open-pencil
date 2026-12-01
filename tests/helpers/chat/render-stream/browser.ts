@@ -12,10 +12,8 @@ export function installBrowserRenderStream(scenario: RenderStreamScenario) {
     createToolLoopTransport({
       store,
       model,
-      providerID: 'openrouter',
+      signal: new AbortController().signal,
       effectiveModelID: 'streaming-jsx',
-      maxOutputTokens: 4096,
-      thinkingLevel: () => 'default'
     })
   )
   return controls

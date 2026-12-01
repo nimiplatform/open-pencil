@@ -8,27 +8,21 @@ import { useSettingsFormGuard } from '@/app/settings/navigation/use'
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
 import SettingsSaveFeedback from '@/components/settings/layout/SettingsSaveFeedback.vue'
 import ProviderConnectionTestButton from '@/components/settings/provider/ProviderConnectionTestButton.vue'
-import ProviderSettingsField from '@/components/settings/provider/ProviderSettingsField.vue'
 import ProviderSettingsKeyField from '@/components/settings/provider/ProviderSettingsKeyField.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
-import AppSelect from '@/components/ui/select/AppSelect.vue'
 
 const { service } = defineProps<{ service: MediaSettingsService }>()
 const emit = defineEmits<{ done: [] }>()
 const editor = useMediaSettingsEditor(service)
-const { key, providerID, keyStatus, keyCheck, error, dirty, busy, clearCredential, checkKey } =
+const { key, keyStatus, keyCheck, error, dirty, busy, clearCredential, checkKey } =
   editor
 const ai = useMessages('ai')
 const common = useMessages('common')
 const credentials = useMessages('credentials')
 const media = useMessages('media')
 const settings = useMessages('settings')
-const provider = computed(() => editor.vector?.provider.value)
-const providerOptions = editor.vector?.providerOptions ?? []
 const SERVICE_NAMES = { pexels: 'Pexels', unsplash: 'Unsplash', exa: 'Exa' }
-const title = computed(() =>
-  service === 'vectorize' ? media.value.vectorization : SERVICE_NAMES[service]
-)
+const title = computed(() => SERVICE_NAMES[service])
 useSettingsFormGuard({
   dirty,
   busy,
@@ -42,11 +36,11 @@ const keyURL = computed(() => {
   if (service === 'pexels') return 'https://www.pexels.com/api/'
   if (service === 'unsplash') return 'https://unsplash.com/oauth/applications'
   if (service === 'exa') return 'https://dashboard.exa.ai/api-keys'
-  return provider.value?.keyURL
+  return undefined
 })
 const placeholder = computed(() => {
   if (keyStatus.value === 'configured') return credentials.value.savedReplace
-  return provider.value?.keyPlaceholder ?? ''
+  return ''
 })
 const keyCheckStatus = computed(() => {
   if (keyCheck.value === null) return 'idle'
@@ -84,19 +78,6 @@ async function save() {
     <SettingsPage>
       <div class="flex flex-col gap-5">
         <fieldset :disabled="busy" class="flex w-full min-w-0 flex-col gap-5">
-          <ProviderSettingsField
-            v-if="service === 'vectorize'"
-            v-slot="{ control }"
-            :label="media.vectorizeProvider"
-          >
-            <AppSelect
-              v-bind="control"
-              v-model="providerID"
-              :options="providerOptions"
-              :label="media.vectorizeProvider"
-              :disabled="busy"
-            />
-          </ProviderSettingsField>
           <ProviderSettingsKeyField
             v-model="key"
             :label="keyLabel"
@@ -113,7 +94,6 @@ async function save() {
             @clear="clearCredential"
           />
           <ProviderConnectionTestButton
-            v-if="service !== 'vectorize'"
             :status="keyCheckStatus"
             :message="keyCheckMessage"
             :disabled="busy"

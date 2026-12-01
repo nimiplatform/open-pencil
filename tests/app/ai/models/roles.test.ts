@@ -280,22 +280,9 @@ describe('AI model profiles and role assignments', () => {
       expect(resolveAIModelRole('vision')?.profile.id).toBe('model-acp-vision')
     })
 
-    test('get a runtime of their own kind in any role', async () => {
+    test('saved agent profiles cannot start a model outside Nimi', async () => {
       setModelRoleAssignment('review', 'model-acp')
-      setModelRoleAssignment('fast', 'model-pi')
-      setModelRoleAssignment('vision', 'model-acp-vision')
-      expect(await createAIModelRuntime('review')).toMatchObject({
-        kind: 'acp',
-        role: { profile: { id: 'model-acp' } }
-      })
-      expect(await createAIModelRuntime('fast')).toMatchObject({
-        kind: 'harness',
-        role: { profile: { id: 'model-pi' } }
-      })
-      expect(await createAIModelRuntime('vision')).toMatchObject({
-        kind: 'acp',
-        role: { profile: { id: 'model-acp-vision', modelID: 'sonnet' } }
-      })
+      await expect(createAIModelRuntime('review')).rejects.toThrow('Nimi Home')
     })
 
     test('keep the model and capabilities they are saved with', () => {
@@ -408,13 +395,10 @@ describe('AI model profiles and role assignments', () => {
     expect(keys).toContain('v1:google:google-main:api-key')
   })
 
-  test('creates a role runtime without exposing its resolved credential', async () => {
+  test('a saved provider credential cannot replace the Nimi session', async () => {
     await setModelConnectionAPIKey('connection-anthropic', 'review-secret')
     try {
-      const runtime = await createAIModelRuntime('review')
-      expect(runtime?.kind).toBe('direct')
-      expect(runtime?.role.profile.id).toBe('model-design')
-      expect(runtime).not.toHaveProperty('apiKey')
+      await expect(createAIModelRuntime('review')).rejects.toThrow('Nimi Home')
     } finally {
       await setModelConnectionAPIKey('connection-anthropic', '')
     }

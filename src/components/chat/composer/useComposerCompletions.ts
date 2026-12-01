@@ -1,17 +1,13 @@
 import { onMounted } from 'vue'
 
-import { acpAgentFor } from '@open-pencil/core/constants'
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { agentCommands } from '@/app/ai/agents/acp/commands'
 import {
-  agentCommandCandidates,
   chatCommandCandidates,
   referenceCandidates,
   type CommandCandidate,
   type ReferenceCandidate
 } from '@/app/ai/chat/references/candidates'
-import { useAIChat } from '@/app/ai/chat/use'
 import { enabledSkills, refreshSkills } from '@/app/ai/skills/library'
 import { getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 
@@ -20,7 +16,6 @@ import { commandCompletion, referenceCompletion, type ComposerSections } from '.
 /** What `/` and `@` offer in a message field. */
 export function useComposerCompletions() {
   const ai = useMessages('ai')
-  const { providerID } = useAIChat()
 
   // Skills installed since the app started are offered without opening Settings first.
   onMounted(() => void refreshSkills())
@@ -39,11 +34,6 @@ export function useComposerCompletions() {
    */
   function commands(): CommandCandidate[] {
     const review = { name: 'review', description: ai.value.reviewCommand, hint: null }
-    const agentId = acpAgentFor(providerID.value)?.id
-    if (agentId) {
-      const own = (agentCommands.value[agentId] ?? []).filter(({ name }) => name !== review.name)
-      return agentCommandCandidates([review, ...own])
-    }
     const compact = { name: 'compact', description: ai.value.compactCommand, hint: null }
     return chatCommandCandidates([review, compact], enabledSkills.value)
   }

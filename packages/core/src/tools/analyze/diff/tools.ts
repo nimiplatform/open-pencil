@@ -75,7 +75,7 @@ export const diffShow = defineTool({
   name: 'preview_patch',
   description:
     'Preview setting JSX attributes on a node, without changing it. Returns the patch, which apply_patch applies.',
-  execution: { kind: 'sync', mutation: 'none' },
+  execution: { kind: 'async', mutation: 'none' },
   input: v.strictObject({
     id: nodeIdInputSchema,
     attributes: v.pipe(
@@ -85,7 +85,7 @@ export const diffShow = defineTool({
       )
     )
   }),
-  execute: (figma, args) => {
+  execute: async (figma, args) => {
     const node = graphOf(figma).getNode(args.id)
     if (!node) return { error: `Node "${args.id}" not found` }
     const current = sceneNodeAttributes(node.id, graphOf(figma))
@@ -107,7 +107,7 @@ export const diffShow = defineTool({
       added: changed.map(({ source }) => source)
     }
     // Check the change the way apply_patch would, so invalid values surface here.
-    const [plan] = planOperations(graphOf(figma), [operation], false)
+    const [plan] = await planOperations(graphOf(figma), [operation], false)
     if (plan.result.error) return { error: plan.result.error }
     return { diff: formatOperations([operation]) }
   }

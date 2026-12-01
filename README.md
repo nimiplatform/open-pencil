@@ -253,3 +253,28 @@ Thanks to [Anthropic](https://www.anthropic.com) for supporting the project thro
 OpenPencil is licensed under the [MIT License](./LICENSE), except OpenPencil Cloud, which is licensed under the [Apache License 2.0](./LICENSES/Apache-2.0.txt). [`REUSE.toml`](./REUSE.toml) lists the exact paths.
 
 Copyright (c) 2026 Danila Poyarkov and OpenPencil contributors.
+
+## Nimi adaptation
+
+The `nimi` branch adapts [upstream OpenPencil](https://github.com/open-pencil/open-pencil) at `1a6e6289946de6eacdeb26057fa32950fa42bb7d` (0.18.0-beta.1). It uses the original Vue editor with an Electron Desktop host and a separate hosted Web build. Use the project-local `pnpm exec nimi-app dev --shell electron` or `pnpm exec nimi-app dev --platform web` for Nimi development. Web access requires admission of the declared HTTPS source and a trusted certificate for that hostname.
+
+### Reproduce the Nimi development build
+
+On the machine used for adaptation, the two local package archives live under `.nimi/local/packages/`. App Tools `0.16.0-rc.22` recognizes compiled Hosted Web assets during source checks. The Vercel AI adapter `0.8.0-rc.4` forwards the selected AIConfig and its revision. This build uses the public SDK `0.24.0-rc.14` and Kit `0.24.0-rc.23`.
+
+From the OpenPencil repository root, restore the saved development configuration and lock to use these archives.
+
+```sh
+cp .nimi/local/pnpm-workspace.yaml pnpm-workspace.yaml
+cp .nimi/local/pnpm-lock.yaml pnpm-lock.yaml
+pnpm install --frozen-lockfile
+```
+
+To return to public dependency resolution on this machine, restore the saved public workspace configuration. Once both candidate versions are available on npm, generate the public lock and verify the production checkout.
+
+```sh
+cp .nimi/local/public-pnpm-workspace.yaml pnpm-workspace.yaml
+pnpm install --lockfile-only
+pnpm install --frozen-lockfile
+pnpm exec nimi-app check --production
+```

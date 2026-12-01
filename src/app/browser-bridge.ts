@@ -37,6 +37,8 @@ export interface OpenPencilWindowAPI {
   test?: OpenPencilTestHooks
 }
 
+const supervised = ['nimi-desktop', 'nimi-web', 'web-release'].includes(import.meta.env.MODE)
+
 let activeStore: EditorStore | null = null
 
 function windowAPI(): OpenPencilWindowAPI {
@@ -50,7 +52,7 @@ function windowAPI(): OpenPencilWindowAPI {
 
 export function setOpenPencilStore(store: EditorStore) {
   activeStore = store
-  if (!IS_BROWSER) return
+  if (supervised || !IS_BROWSER) return
   const api = windowAPI()
   if (appRuntimeConfig.navigationBenchmark) {
     const testHooks = (api.test ??= {})
@@ -62,7 +64,7 @@ export function exposeCollaborationActions(
   collab: CollabReturn,
   joinRoom: (roomId: string) => boolean
 ) {
-  if (!IS_BROWSER || !import.meta.env.DEV) return
+  if (supervised || !IS_BROWSER || !import.meta.env.DEV) return
   if (!appRuntimeConfig.test) return
   const testHooks = (windowAPI().test ??= {})
   testHooks.collab = {
@@ -84,7 +86,7 @@ export function exposeCollaborationActions(
 export function exposeAutomationRequests(
   handleRequest: (store: EditorStore, command: string, args: unknown) => Promise<unknown>
 ) {
-  if (!IS_BROWSER || !import.meta.env.DEV) return
+  if (supervised || !IS_BROWSER || !import.meta.env.DEV) return
   if (!appRuntimeConfig.test) return
   const testHooks = (windowAPI().test ??= {})
   testHooks.automation = async (command, args) => {
@@ -97,9 +99,11 @@ export function exposeAutomationRequests(
 export function exposeChatTransportOverride(
   setChatTransport: (factory: () => ChatTransport<UIMessage>) => void
 ) {
+  if (supervised) return
   windowAPI().setChatTransport = setChatTransport
 }
 
 export function setOpenPencilOpenFileHandler(openFile: (path: string) => Promise<void>) {
+  if (supervised) return
   windowAPI().openFile = openFile
 }

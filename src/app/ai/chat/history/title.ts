@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 import * as v from 'valibot'
 
-import { answersQuestions, askModel, type ModelAnswer } from '@/app/ai/models/ask'
+import { askModel, type ModelAnswer } from '@/app/ai/models/ask'
 import { fastTasksRuntime } from '@/app/ai/models/fast'
 import { renderPrompt } from '@/app/ai/prompts/engine'
 import { reviewOf } from '@/app/ai/review/message'
@@ -29,8 +29,7 @@ export const TITLE_ANSWER: ModelAnswer<{ title: string }> = {
   schema: v.object({
     title: v.pipe(v.string(), v.minLength(1), v.description('At most six words'))
   }),
-  name: 'conversation_title',
-  fromText: (text) => ({ title: text })
+  name: 'conversation_title'
 }
 
 /** The first reply's text, which the title is written from; a design review is not a reply. */
@@ -58,7 +57,7 @@ export async function conversationTitle(
   const reply = firstReply(messages)
   if (!request || !reply) return null
   const runtime = await fastTasks()
-  if (!runtime || !answersQuestions(runtime)) return null
+  if (!runtime) return null
   try {
     // Inside the try: a prompt that cannot be filled keeps the first-message title too.
     const text = await renderPrompt('title', { request, reply })

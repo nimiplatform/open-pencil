@@ -214,7 +214,8 @@ export function createMCPRuntimeService(dependencies: MCPRuntimeDependencies) {
 
 /** The local server runs with the desktop app, and in development with the dev server. */
 export function localMCPAvailable(): boolean {
-  return import.meta.env.DEV || isTauri()
+  return !['nimi-desktop', 'nimi-web', 'web-release'].includes(import.meta.env.MODE) &&
+    (import.meta.env.DEV || isTauri())
 }
 
 const appMCPRuntime = createMCPRuntimeService({

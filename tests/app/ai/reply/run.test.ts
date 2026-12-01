@@ -68,11 +68,9 @@ async function runMessage(store: EditorStore, steps: Step[]) {
   })
   const transport = createToolLoopTransport({
     store,
-    providerID: 'openai',
+    signal: new AbortController().signal,
     model,
-    effectiveModelID: 'test',
-    maxOutputTokens: 100,
-    thinkingLevel: () => 'default'
+    effectiveModelID: 'test'
   })
   const stream = await transport.sendMessages({
     trigger: 'submit-message',
@@ -166,21 +164,18 @@ test("the agent's switch_page moves the run and the user's view", async () => {
 })
 
 test.each([{ followAgents: false }, { followAgents: true }])(
-  'the agent shows on the page a script edited, and only following takes the view there (%p)',
+  'the agent shows on the page its design tool edited, and only following takes the view there (%p)',
   async ({ followAgents }) => {
     await withStore(async (store, { a, b }) => {
       appPreferences.value.chat.followAgents = followAgents
-      aiToolOverrides.value = { ...aiToolOverrides.value, eval: true }
+      aiToolOverrides.value = { ...aiToolOverrides.value, update_node: true }
       const card = store.graph.createNode('FRAME', b, { name: 'Card', x: 40, y: 20, width: 80 })
-      const title = store.graph.createNode('TEXT', card.id, { name: 'Title', text: 'Hi' })
       let during: ReturnType<typeof presenceOf>['agents']['value'] = []
       let followPage = presenceOf(store).followPage
       await runMessage(store, [
         {
-          toolName: 'eval',
-          input: {
-            code: `const card = figma.getNodeById('${card.id}'); card.opacity = 0.5; figma.getNodeById('${title.id}').visible = false`
-          }
+          toolName: 'update_node',
+          input: { id: card.id, opacity: 0.5 }
         },
         async (editor) => {
           during = presenceOf(editor).agents.value
@@ -285,11 +280,9 @@ async function startMessage(store: EditorStore, calls: StreamChunk[], signal: Ab
   })
   const transport = createToolLoopTransport({
     store,
-    providerID: 'openai',
+    signal: new AbortController().signal,
     model,
-    effectiveModelID: 'test',
-    maxOutputTokens: 100,
-    thinkingLevel: () => 'default'
+    effectiveModelID: 'test'
   })
   const stream = await transport.sendMessages({
     trigger: 'submit-message',
@@ -326,7 +319,7 @@ function holdMutations(store: EditorStore) {
   return { started, release }
 }
 
-test('a tool still running at Stop finishes into its reply without bringing the agent back', async () => {
+test('Stop rolls back an uncommitted tool edit and cancels the next one', async () => {
   await withStore(async (store, { a }) => {
     const held = holdMutations(store)
     const controller = new AbortController()
@@ -347,10 +340,9 @@ test('a tool still running at Stop finishes into its reply without bringing the 
 
     held.release()
     await run.settled()
-    // The running call's edit lands and stays this reply's; the one waiting its turn never runs.
-    expect(store.graph.getChildren(a)).toHaveLength(1)
-    expect(run.undoCalls).toHaveLength(1)
-    expect([...run.changedCalls]).toEqual(['first'])
+    expect(store.graph.getChildren(a)).toHaveLength(0)
+    expect(run.undoCalls).toHaveLength(0)
+    expect([...run.changedCalls]).toEqual([])
     expect(agent()).toMatchObject({ status: 'idle', cursor: undefined, selection: undefined })
   })
 })
@@ -359,8 +351,9 @@ test('a reply stopped before it reaches the model leaves the agent at rest', asy
   await withStore(async (store) => {
     const controller = new AbortController()
     controller.abort()
-    const { reading } = await startMessage(store, [rectangleCall('late', 0)], controller.signal)
-    await reading
+    await expect(
+      startMessage(store, [rectangleCall('late', 0)], controller.signal)
+    ).rejects.toThrow()
     expect(presenceOf(store).agents.value[0]?.status).toBe('idle')
     expect(currentRun(store).active).toBe(false)
   })
