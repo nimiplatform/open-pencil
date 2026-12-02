@@ -6,7 +6,7 @@ import { providerKind } from '@open-pencil/core/constants'
 
 import { modelConnection } from '@/app/ai/models/store'
 import type { AIModelConnection, AIModelRole } from '@/app/ai/models/types'
-import { toolImagesInUserMessage } from '@/app/ai/providers/tool-images'
+import { toolImageMiddleware } from '@/app/ai/providers/tool-images'
 import type { ModelCredentialStore } from '@/app/ai/providers/types'
 import { captureNimiScope } from '@/app/nimi/session'
 import { appCredentialServices } from '@/app/settings/credentials/app'
@@ -110,9 +110,13 @@ export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelR
         }
       : {})
   })
+  const takesImages = features.includes('input.image')
   return {
-    model: wrapLanguageModel({ model: protectedModel, middleware: toolImagesInUserMessage }),
-    takesImages: features.includes('input.image'),
+    model: wrapLanguageModel({
+      model: protectedModel,
+      middleware: toolImageMiddleware(takesImages)
+    }),
+    takesImages,
     signal
   }
 }
