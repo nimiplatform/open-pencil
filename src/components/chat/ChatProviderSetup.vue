@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { useMessages } from '@open-pencil/vue/i18n'
+import { useLocale } from '@open-pencil/vue/i18n'
 
 import { openSettingsDialog } from '@/app/settings/dialog'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import AppPlaceholder from '@/components/ui/feedback/AppPlaceholder.vue'
 
-const ai = useMessages('ai')
+const { locale } = useLocale()
 </script>
 
 <template>
-  <AppPlaceholder data-test-id="provider-setup" :label="ai.connectProvider">
+  <AppPlaceholder data-test-id="provider-setup" :label="locale.startsWith('zh') ? '选择可用模型以编辑设计' : 'Choose a ready model to edit with AI'" >
     <template #icon>
       <icon-lucide-sparkles class="size-5" />
     </template>
@@ -21,7 +21,7 @@ const ai = useMessages('ai')
         data-test-id="provider-setup-open-settings"
         @click="openSettingsDialog('ai')"
       >
-        {{ ai.openProviderSettings }}
+        {{ locale.startsWith('zh') ? '模型设置' : 'Model settings' }}
       </AppButton>
     </template>
   </AppPlaceholder>

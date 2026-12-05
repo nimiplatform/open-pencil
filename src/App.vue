@@ -2,7 +2,7 @@
 import { useHead } from '@unhead/vue'
 import { MotionConfig } from 'motion-v'
 import { ConfigProvider, TooltipProvider } from 'reka-ui'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import NimiConnection from '@/components/NimiConnection.vue'
 import { nimiSession, nimiState } from '@/app/nimi/session'
@@ -25,6 +25,17 @@ const editorView = computed(() => {
   return state.runtime.status === 'connected' ? state.identity.viewKey : null
 })
 
+// A new Web identity gets new in-memory editor stores. Saved documents remain on this device.
+let admitted = false
+watch([editorView, () => nimiState.value?.identity.status], ([view, identity]) => {
+  if (nimiSession.value?.account.kind !== 'app-session') return
+  if (view) admitted = true
+  else if (admitted && identity === 'signed-out') {
+    admitted = false
+    window.location.reload()
+  }
+})
+
 useHead({
   titleTemplate: (title) => (title ? `${title} — OpenPencil` : 'OpenPencil'),
   htmlAttrs: {
@@ -41,12 +52,9 @@ useHead({
     <ConfigProvider :dir="dir">
       <TooltipProvider :delay-duration="400">
         <div v-if="nimiSession" class="flex h-full min-h-0 flex-col">
-          <NimiConnection />
+          <NimiConnection :in-workspace="!!editorView" />
           <main v-if="editorView" :key="editorView" class="relative min-h-0 flex-1 overflow-hidden"><RouterView /></main>
-          <section v-else class="m-auto max-w-md p-6">
-            <h1 class="text-xl font-semibold">OpenPencil</h1>
-            <p>{{ locale.startsWith('zh') ? '连接 Nimi Home 后打开你的设计工作区。' : 'Connect to Nimi Home to open your design workspace.' }}</p>
-          </section>
+
         </div>
         <RouterView v-else />
       </TooltipProvider>

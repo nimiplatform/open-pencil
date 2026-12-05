@@ -56,7 +56,8 @@ heavy('analyze overlaps CLI', () => {
   test('invalid scope exits with error', async () => {
     const { exitCode, stderr } = await run(['analyze', 'overlaps', FIXTURE, '--scope', 'invalid'])
     expect(exitCode).not.toBe(0)
-    expect(stderr).toContain('Invalid scope')
+    expect(stderr).toContain('Invalid arguments for analyze_overlaps')
+    expect(stderr).toContain('at scope')
   })
 
   test('invalid severity exits with error', async () => {
@@ -68,25 +69,29 @@ heavy('analyze overlaps CLI', () => {
       'invalid'
     ])
     expect(exitCode).not.toBe(0)
-    expect(stderr).toContain('Invalid severity')
+    expect(stderr).toContain('Invalid arguments for analyze_overlaps')
+    expect(stderr).toContain('at severity')
   })
 
   test('invalid category exits with error', async () => {
     const { exitCode, stderr } = await run(['analyze', 'overlaps', FIXTURE, '--category', 'bogus'])
     expect(exitCode).not.toBe(0)
-    expect(stderr).toContain('Invalid categor')
+    expect(stderr).toContain('Invalid arguments for analyze_overlaps')
+    expect(stderr).toContain('at category')
   })
 
   test('invalid --min-area exits with error', async () => {
     const { exitCode, stderr } = await run(['analyze', 'overlaps', FIXTURE, '--min-area', 'abc'])
     expect(exitCode).not.toBe(0)
-    expect(stderr).toContain('--min-area')
+    expect(stderr).toContain('Invalid arguments for analyze_overlaps')
+    expect(stderr).toContain('at min_area')
   })
 
   test('invalid --limit exits with error', async () => {
     const { exitCode, stderr } = await run(['analyze', 'overlaps', FIXTURE, '--limit', '0'])
     expect(exitCode).not.toBe(0)
-    expect(stderr).toContain('--limit')
+    expect(stderr).toContain('Invalid arguments for analyze_overlaps')
+    expect(stderr).toContain('at limit')
   })
 
   test('--category filters results', async () => {

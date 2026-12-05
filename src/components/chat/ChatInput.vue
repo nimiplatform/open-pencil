@@ -21,10 +21,12 @@ const ai = useMessages('ai')
 const {
   status,
   disabled = false,
+  submitDisabled = false,
   dragging = false
 } = defineProps<{
   status: 'ready' | 'submitted' | 'streaming' | 'error'
   disabled?: boolean
+  submitDisabled?: boolean
   /** Whether images are being dragged over the chat, which shows where they will go. */
   dragging?: boolean
 }>()
@@ -101,6 +103,7 @@ defineExpose({ restoreDraft, dropFiles })
     ref="composer"
     :status="status"
     :disabled="disabled"
+    :submit-disabled="submitDisabled"
     :completions="completions"
     :take-back="takeBack"
     @submit="(text, afterWork) => emit('submit', takeSubmission(text), afterWork)"

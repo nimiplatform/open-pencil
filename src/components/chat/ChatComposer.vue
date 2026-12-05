@@ -15,11 +15,13 @@ import InputGroup from '@/components/ui/input/InputGroup.vue'
 const {
   status,
   disabled = false,
+  submitDisabled = false,
   completions = [],
   takeBack
 } = defineProps<{
   status: ChatStatus
   disabled?: boolean
+  submitDisabled?: boolean
   /** What `@` and `/` offer; read once, when the field mounts. */
   completions?: CompletionSource[]
   /** Messages waiting to be sent, taken back into the field by Up on its first line. */
@@ -59,7 +61,7 @@ const { text } = editor
 const showStop = computed(() => disabled || (working.value && !text.value.trim()))
 
 function submit(afterWork = false) {
-  if (disabled) return
+  if (disabled || submitDisabled) return
   const message = text.value.trim()
   if (!message) return
   emit('submit', message, afterWork)
@@ -121,7 +123,7 @@ defineExpose({
               type="submit"
               data-test-id="chat-send-button"
               class="bg-accent text-on-accent hover:bg-accent/90 hover:text-on-accent"
-              :disabled="!text.trim()"
+              :disabled="submitDisabled || !text.trim()"
             >
               <icon-lucide-send class="size-3.5" />
             </IconButton>

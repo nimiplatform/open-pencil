@@ -6,7 +6,7 @@ import type { DocumentKind } from '@open-pencil/scene-graph'
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
-import { captureNimiScope, nimiSession } from '@/app/nimi/session'
+import { captureNimiScope, nimiScope, nimiSession } from '@/app/nimi/session'
 import { pickDesignFromPC } from '@/app/document/open-from-pc'
 import { openFileInNewTab } from '@/app/tabs/open/file'
 import { toast } from '@/app/shell/ui'
@@ -36,7 +36,12 @@ async function openFromPC() {
     scope.signal.throwIfAborted()
     if (file) await openFileInNewTab(file, { signal: scope.signal })
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    const message = error instanceof Error ? error.message : String(error)
+    toast.error(message === 'INTEGRATION_PROVIDER_INTERRUPTED'
+      ? locale.value.startsWith('zh')
+        ? '文件传输已中断。请打开主电脑上的 OpenPencil，然后重试。'
+        : 'File transfer stopped. Open OpenPencil on your primary PC and try again.'
+      : message)
   } finally {
     openingFromPC.value = false
   }
@@ -81,14 +86,14 @@ watch(
 </script>
 
 <template>
-  <div class="mb-4 flex flex-col gap-3 md:mb-6 md:flex-row md:items-center">
+  <div class="mb-4 flex flex-col gap-3 md:mb-6 xl:flex-row xl:items-center">
     <AppInput
       ref="searchInput"
       v-model="query"
       type="search"
       name="file-search"
       autocomplete="off"
-      class="md:flex-1"
+      class="min-w-0 xl:flex-1"
       size="md"
       :density="isTouch ? 'comfortable' : 'compact'"
       :placeholder="isMobile ? files.searchFiles : files.searchRecentAndStorageFiles"
@@ -96,14 +101,14 @@ watch(
     >
       <template #leading><icon-lucide-search class="size-4" /></template>
     </AppInput>
-    <div class="grid grid-cols-2 gap-2 md:contents">
-      <div class="col-span-2 grid md:contents">
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:contents">
+      <div class="col-span-2 grid sm:col-span-1 xl:contents">
         <HomeJoinRoom :size="isTouch ? 'lg' : 'md'" />
       </div>
       <AppButton
         :size="isTouch ? 'lg' : 'md'"
         variant="outline"
-        class="col-span-2 md:col-span-1"
+        class="col-span-2 sm:col-span-1"
         data-test-id="home-open-file"
         @click="openFileDialog"
       >
@@ -111,7 +116,7 @@ watch(
         {{ menu.open }}
       </AppButton>
       <AppButton v-if="nimiSession?.account.kind === 'app-session'" :size="isTouch ? 'lg' : 'md'"
-        variant="outline" :loading="openingFromPC" @click="openFromPC">
+        variant="outline" :loading="openingFromPC" :disabled="!nimiScope" @click="openFromPC">
         {{ locale.startsWith('zh') ? '从主电脑打开副本…' : 'Open copy from PC…' }}
       </AppButton>
       <Tip

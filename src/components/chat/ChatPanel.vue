@@ -42,6 +42,7 @@ import ChatContextWarning from '@/components/chat/ChatContextWarning.vue'
 import ChatFollowAgentsToggle from '@/components/chat/ChatFollowAgentsToggle.vue'
 import ChatHistory from '@/components/chat/ChatHistory.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
+import { nimiScope } from '@/app/nimi/session'
 import ChatProviderSetup from '@/components/chat/ChatProviderSetup.vue'
 import ChatRunLocation from '@/components/chat/ChatRunLocation.vue'
 import ChatTranscript from '@/components/chat/ChatTranscript.vue'
@@ -499,7 +500,7 @@ function handleStop() {
     <p v-if="history.storageError.value" role="alert" class="px-3 py-2 text-xs text-error">
       {{ ai.chatStorageFailed }}
     </p>
-    <ChatProviderSetup v-if="!isConfigured" />
+    <ChatProviderSetup v-if="nimiScope && !isConfigured" />
 
     <template v-if="!history.storageError.value || messages.length || isConfigured">
       <!-- The thread's way back is in the header, which takes focus as the thread opens. -->
@@ -533,7 +534,7 @@ function handleStop() {
           @fix-review="fixReview"
           :nodes-live="!history.readOnly.value"
           :interactive="
-            chat !== null &&
+            isConfigured && chat !== null &&
             !submission.busy.value &&
             !compaction.compacting.value &&
             !review.reviewing.value
@@ -593,7 +594,8 @@ function handleStop() {
         ref="chatInput"
         :status="status"
         :dragging="draggingImages"
-        :disabled="inputLocked || !isConfigured"
+        :disabled="inputLocked"
+        :submit-disabled="!isConfigured"
         @submit="sendOrQueue"
         @stop="handleStop"
         @interrupt="handleStop"

@@ -4,13 +4,15 @@ Open a Figma (.fig) or Pencil (.pen) file to work with its layers, typography an
 
 ## Design with Nimi
 
-Connect to Nimi Home in the editor and open Model settings. Choose a text model that supports tools for chat. Image-based tasks also need a model that accepts images. Open the chat panel and describe a change to your selection. Review the layers and undo any edit you do not want to keep. The text and images needed for a request go through your selected Nimi model route.
+Connect to Nimi Home in the editor and open Model settings. Use the current on-device model or save a model for this app. Choose a text model that supports tools for chat. Image-based tasks also need a model that accepts images. Open the chat panel and describe a change to your selection. Review the layers and undo any edit you do not want to keep. The text and images needed for a request go through your selected Nimi model route.
 
 To vectorize a bitmap, select an image layer and choose Convert to vector. Your image goes to an image-capable model. Inspect the resulting paths and undo the conversion if the tracing is unsuitable.
 
 On desktop, open Settings → MCP to share your selection or document with a design client on this computer. Confirm the scope and give the client the connection details. Stop sharing to revoke access.
 
 ## Keep your work
+
+If your PC disconnects, you can keep editing the canvas and drafting a message. Reconnect before sending it.
 
 On the Web, choose Open copy from PC to request a document from OpenPencil running on your primary computer. Allow the document connection in Nimi Home and choose the file in the dialog on that computer. The browser receives a copy. Save your changes separately and import externally referenced assets as needed.
 

@@ -68,11 +68,6 @@ patchedDependencies:
   "unifont@1.0.3": "patches/unifont@1.0.3.patch"
 
 overrides:
-  "@nimiplatform/sdk": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-sdk-0.24.0-rc.19.tgz
-  "@nimiplatform/kit": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-0.24.0-rc.31.tgz
-  "@nimiplatform/app-tools": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-app-tools-0.16.0-rc.36.tgz
-  "@nimiplatform/sdk-adapter-vercel-ai": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-sdk-adapter-vercel-ai-0.8.0-rc.8.tgz
-  "@nimiplatform/kit-protected-local-darwin-arm64": file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.31.tgz
   mdast-util-to-markdown: 2.1.2
   elkjs: 0.12.0
   esrap: 2.3.13

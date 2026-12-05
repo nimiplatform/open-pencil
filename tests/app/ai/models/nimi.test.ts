@@ -4,7 +4,7 @@ import { asDouble } from '@open-pencil/test-support/doubles'
 
 import { askModel } from '@/app/ai/models/ask'
 import { createAIModelRuntime } from '@/app/ai/models/runtime'
-import { nimiState } from '@/app/nimi/session'
+import { modelSnapshot, nimiAIReady, nimiScope, nimiState } from '@/app/nimi/session'
 
 afterEach(() => {
   nimiState.value = undefined
@@ -69,3 +69,29 @@ test.each([false, true])(
     else expect(inputs[0]).not.toHaveProperty('configuration')
   }
 )
+
+test('a model lookup from a disconnected session cannot re-enable chat', async () => {
+  const pending = Promise.withResolvers<NonNullable<typeof modelSnapshot.value>>()
+  nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
+    runtime: {
+      status: 'connected',
+      scope: {
+        signal: new AbortController().signal,
+        client: { aiConfig: { get: () => pending.promise } }
+      }
+    }
+  })
+  expect(nimiScope.value).not.toBe(null)
+  expect(nimiAIReady.value).toBe(false)
+  nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
+    runtime: { status: 'recovering' }
+  })
+  pending.resolve(
+    asDouble<NonNullable<typeof modelSnapshot.value>>({
+      effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }]
+    })
+  )
+  await pending.promise
+  expect(modelSnapshot.value).toBeUndefined()
+  expect(nimiAIReady.value).toBe(false)
+})

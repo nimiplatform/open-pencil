@@ -74,7 +74,7 @@ metadata:
         tagline: An editable canvas for interface design
         summary: Open a design file, adjust components and typography, then export selected layers as artwork or code.
         highlights:
-          - { id: canvas, title: Design with chat, description: Ask for a shape and inspect its editable layer in the canvas., showcase_id: editor }
+          - { id: canvas, title: Design with chat, description: Describe a design and refine its editable layers in the canvas., showcase_id: web-atlas }
           - { id: measure, title: Refine spacing, description: Compare distances between elements as you position them., showcase_id: spacing }
       zh:
         display_name: OpenPencil
@@ -82,7 +82,7 @@ metadata:
         summary: 打开设计文件，调整组件与文字排版，再将选中的图层导出为图片或代码。
         introduction_file: NIMI_APP.zh.md
         highlights:
-          - { id: canvas, title: 用对话编辑图层, description: 描述一个形状，在图层树中检查生成的可编辑对象。, showcase_id: editor }
+          - { id: canvas, title: 用对话编辑图层, description: 描述设计想法，在画布中逐层调整生成的作品。, showcase_id: web-atlas }
           - { id: measure, title: 微调间距, description: 放置元素时查看画布上的距离。, showcase_id: spacing }
     media:
       capsule_wide:
@@ -93,6 +93,15 @@ metadata:
         alt: { en: A layered design open on the canvas, zh: 在画布上打开多图层设计 }
         focal_point: { x: 0.5, y: 0.5 }
       showcase:
+        - id: web-atlas
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/web-atlas.png
+          locales: { zh: assets/storefront/web-atlas.zh.png }
+          title: { en: Design a field guide cover, zh: 设计手册封面 }
+          caption: { en: The assistant created Tidal Atlas as an editable frame with separate text and color layers., zh: 设计助手生成《潮汐图集》封面，文字与色带均可单独编辑。 }
+          alt: { en: OpenPencil Web showing the selected teal Tidal Atlas cover and its layer inspector., zh: 网页编辑器中选中的深青色 Tidal Atlas 封面，右侧显示图层属性。 }
         - id: editor
           kind: poster
           target_carrier: desktop
