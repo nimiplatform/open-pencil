@@ -10,10 +10,14 @@ afterEach(() => {
   nimiState.value = undefined
 })
 
-test.each([false, true])(
-  'a ready route can answer with or without a named config record (%p)',
-  async (named) => {
-    const inputs: unknown[] = []
+test.each([
+  { revision: '0', expectedSelection: { slotId: 'main' } },
+  { revision: '2', expectedSelection: { slotId: 'main', expectedRevision: '2' } }
+])(
+  'a ready route can answer with revision %p on the main slot',
+  async ({ revision, expectedSelection }) => {
+    const queries: unknown[] = []
+    const calls: Array<{ input: unknown; options: unknown }> = []
     const signal = new AbortController().signal
     nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
       runtime: {
@@ -22,25 +26,27 @@ test.each([false, true])(
           signal,
           client: {
             aiConfig: {
-              get: async () => ({
-                record: named ? { configRef: '0123456789abcdef0123456789abcdef' } : undefined,
-                revision: '2',
-                effectiveSelections: [
-                  {
-                    capabilityContract: 'text.generate',
-                    state: 'ready',
-                    resource: {
-                      oneofKind: 'cloud',
-                      cloud: { target: { supportedFeatures: ['input.image'] } }
+              get: async (query?: unknown) => {
+                queries.push(query)
+                return {
+                  revision,
+                  effectiveSelections: [
+                    {
+                      capabilityContract: 'text.generate',
+                      state: 'ready',
+                      resource: {
+                        oneofKind: 'cloud',
+                        cloud: { target: { supportedFeatures: ['input.image'] } }
+                      }
                     }
-                  }
-                ]
-              })
+                  ]
+                }
+              }
             },
             ai: {
               scenario: {
-                execute: async (input: unknown) => {
-                  inputs.push(input)
+                execute: async (input: unknown, options?: unknown) => {
+                  calls.push({ input, options })
                   return {
                     output: {
                       type: 'text-generate',
@@ -59,14 +65,13 @@ test.each([false, true])(
     const runtime = await createAIModelRuntime('design')
     expect(runtime.takesImages).toBe(true)
     expect(await askModel(runtime, { text: '检查' })).toBe('设计')
-    expect(inputs).toHaveLength(1)
-    expect(inputs[0]).toMatchObject({ type: 'text-generate' })
-    if (named)
-      expect(inputs[0]).toHaveProperty('configuration', {
-        configRef: '0123456789abcdef0123456789abcdef',
-        expectedRevision: '2'
-      })
-    else expect(inputs[0]).not.toHaveProperty('configuration')
+    expect(queries.length).toBeGreaterThanOrEqual(1)
+    expect(queries.every((q) => (q as { slotId?: string } | undefined)?.slotId === 'main')).toBe(
+      true
+    )
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.input).toMatchObject({ type: 'text-generate' })
+    expect(calls[0]?.options).toMatchObject({ selection: expectedSelection })
   }
 )
 

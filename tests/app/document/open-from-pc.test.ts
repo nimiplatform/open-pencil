@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import { pickDesignFromPC } from '@/app/document/open-from-pc'
 import {
   PC_DESIGN_INTEGRATION, PC_DESIGN_PICK, PC_DESIGN_READ, PC_DESIGN_CLOSE, PC_DESIGN_CHUNK_BYTES
