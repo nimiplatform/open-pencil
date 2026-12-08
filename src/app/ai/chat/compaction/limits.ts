@@ -1,10 +1,10 @@
-import { runtimeAIConfigStructToJson } from '@nimiplatform/kit/core/sdk-contract'
+import { runtimeAIConfigStructToJson } from '@nimiplatform/sdk/ai'
 import { computedAsync } from '@vueuse/core'
 import type { UIMessage } from 'ai'
 import { computed, type Ref } from 'vue'
 
 import { contextTokensOf, usageOf } from '@/app/ai/chat/metadata'
-import { captureNimiScope } from '@/app/nimi/session'
+import { NIMI_MAIN_SLOT_ID, captureNimiScope } from '@/app/nimi/session'
 
 import { compactionOf, messagesSinceCompaction } from './marker'
 
@@ -17,18 +17,19 @@ export interface ContextLimits {
 /** An exact context window is available on supported Nimi routes. */
 export async function designContextLimits(): Promise<ContextLimits | null> {
   const { client, signal } = captureNimiScope()
-  const { effectiveSelections, config } = await client.aiConfig.get()
+  const { effectiveSelections, config } = await client.aiConfig.get({ slotId: NIMI_MAIN_SLOT_ID })
   signal.throwIfAborted()
   const text = effectiveSelections.find(
     (selection) => selection.capabilityContract === 'text.generate'
   )
-  if (text?.state !== 'ready' || !text.contextWindowTokens) return null
+  const contextWindow = text?.state === 'ready' ? text.capabilityProfile?.contextWindowTokens : undefined
+  if (!contextWindow) return null
   const intent = config?.capabilities.find(
     (capability) => capability.capabilityContract === 'text.generate'
   )
   const maxOutputTokens = runtimeAIConfigStructToJson(intent?.defaults).maxOutputTokens
   return {
-    contextWindow: text.contextWindowTokens,
+    contextWindow,
     maxOutputTokens: typeof maxOutputTokens === 'number' ? maxOutputTokens : 0
   }
 }

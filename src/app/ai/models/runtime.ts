@@ -8,7 +8,7 @@ import { modelConnection } from '@/app/ai/models/store'
 import type { AIModelConnection, AIModelRole } from '@/app/ai/models/types'
 import { toolImageMiddleware } from '@/app/ai/providers/tool-images'
 import type { ModelCredentialStore } from '@/app/ai/providers/types'
-import { captureNimiScope } from '@/app/nimi/session'
+import { NIMI_MAIN_SLOT_ID, captureNimiScope } from '@/app/nimi/session'
 import { appCredentialServices } from '@/app/settings/credentials/app'
 import {
   initializeCredentialMigration,
@@ -73,7 +73,7 @@ export type AIModelRuntime = {
 /** All four editor tasks use the text capability configured for this App in Nimi. */
 export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelRuntime> {
   const { client, signal } = captureNimiScope()
-  const { record, revision, effectiveSelections } = await client.aiConfig.get()
+  const { revision, effectiveSelections } = await client.aiConfig.get({ slotId: NIMI_MAIN_SLOT_ID })
   signal.throwIfAborted()
   const selection = effectiveSelections.find((item) => item.capabilityContract === 'text.generate')
   if (!selection)
@@ -92,20 +92,24 @@ export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelR
         : resource.oneofKind === 'external'
           ? resource.external.target.supportedFeatures
           : []
+  const expectedRevision = /^[1-9][0-9]*$/u.test(revision) ? revision : undefined
+  const localExpectation =
+    resource.oneofKind === 'local' && resource.local.loadoutRef && selection.localLoadoutRevision
+      ? {
+          expectedLocalLoadoutRef: resource.local.loadoutRef,
+          expectedLocalLoadoutRevision: selection.localLoadoutRevision
+        }
+      : {}
   const protectedModel = createNimiLocalAppVercelLanguageModel({
     ai: client.ai,
     executionMode: 'sync',
-    ...(record
+    slotId: NIMI_MAIN_SLOT_ID,
+    ...(expectedRevision || 'expectedLocalLoadoutRef' in localExpectation
       ? {
-          configuration: {
-            configRef: record.configRef,
-            expectedRevision: revision,
-            ...(resource.oneofKind === 'local'
-              ? {
-                  expectedLocalLoadoutRef: resource.local.loadoutRef,
-                  expectedLocalLoadoutRevision: selection.localLoadoutRevision
-                }
-              : {})
+          selection: {
+            slotId: NIMI_MAIN_SLOT_ID,
+            ...(expectedRevision ? { expectedRevision } : {}),
+            ...localExpectation
           }
         }
       : {})

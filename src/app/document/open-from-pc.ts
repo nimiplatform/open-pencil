@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { sleep } from '@open-pencil/std/timing'
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 import {
   PC_DESIGN_INTEGRATION, PC_DESIGN_PICK, PC_DESIGN_READ, PC_DESIGN_CLOSE,
   PC_DESIGN_CHUNK_BYTES, PC_DESIGN_MAX_BYTES

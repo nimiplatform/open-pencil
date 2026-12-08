@@ -1,11 +1,29 @@
-import type { NimiAppSession } from '@nimiplatform/kit/core/app-session'
+import {
+  getNimiShell,
+  waitForNimiShell,
+  type NimiAppSessionSnapshot,
+  type NimiShellElement
+} from '@nimiplatform/app-shell'
 import { computed, shallowRef, watch } from 'vue'
 
-export const nimiSession = shallowRef<NimiAppSession>()
-export const nimiState = shallowRef<ReturnType<NimiAppSession['getSnapshot']>>()
+export const NIMI_MAIN_SLOT_ID = 'main'
+
+export const nimiActive = shallowRef(false)
+export const nimiShell = shallowRef<NimiShellElement | null>(null)
+export const nimiState = shallowRef<NimiAppSessionSnapshot>()
 export const nimiScope = computed(() => {
   const runtime = nimiState.value?.runtime
   return runtime?.status === 'connected' ? runtime.scope : null
+})
+export const nimiIsWebApp = computed(() => {
+  void nimiState.value
+  const shell = nimiShell.value
+  if (!nimiActive.value || !shell) return false
+  return (
+    shell.session?.account.kind === 'app-session' ||
+    shell.bootstrap.carrier === 'hosted-web' ||
+    shell.bootstrap.carrier === 'managed-web'
+  )
 })
 export const modelSnapshot =
   shallowRef<
@@ -27,7 +45,7 @@ export async function refreshModelSnapshot() {
   if (!scope) return
   const read = ++latestRead
   try {
-    const snapshot = await scope.client.aiConfig.get()
+    const snapshot = await scope.client.aiConfig.get({ slotId: NIMI_MAIN_SLOT_ID })
     if (scope === nimiScope.value && read === latestRead) {
       modelSnapshot.value = snapshot
       modelIssue.value = ''
@@ -62,21 +80,72 @@ export function captureNimiAI() {
   return { ai: client.ai, signal }
 }
 
-export function bindNimiSession(session: NimiAppSession) {
-  nimiSession.value = session
-  const update = () => {
-    nimiState.value = session.getSnapshot()
+export function openNimiModelDrawer(slotId: string = NIMI_MAIN_SLOT_ID): boolean {
+  const shell = nimiShell.value ?? getNimiShell()
+  if (!shell) return false
+  shell.openModelDrawer(slotId)
+  return true
+}
+
+export function bindNimiShell(shell: NimiShellElement) {
+  nimiActive.value = true
+  nimiShell.value = shell
+  const sync = () => {
+    nimiState.value = shell.snapshot
   }
-  const unsubscribe = session.subscribe(update)
-  update()
-  const started = session.start()
+  const onSlotChange = () => {
+    sync()
+    void refreshModelSnapshot()
+  }
+  const onFocus = () => {
+    void shell.refreshSlots()
+    void refreshModelSnapshot()
+  }
+  shell.addEventListener('nimi:ready', sync)
+  shell.addEventListener('nimi:state-change', sync)
+  shell.addEventListener('nimi:scope-change', sync)
+  shell.addEventListener('nimi:slot-change', onSlotChange)
+  if (typeof window !== 'undefined') window.addEventListener('focus', onFocus)
+  sync()
   return {
-    started,
     dispose: () => {
-      unsubscribe()
-      session.dispose()
-      nimiState.value = undefined
-      nimiSession.value = undefined
+      shell.removeEventListener('nimi:ready', sync)
+      shell.removeEventListener('nimi:state-change', sync)
+      shell.removeEventListener('nimi:scope-change', sync)
+      shell.removeEventListener('nimi:slot-change', onSlotChange)
+      if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus)
+      if (nimiShell.value === shell) {
+        nimiShell.value = null
+        nimiState.value = undefined
+      }
+    }
+  }
+}
+
+export function attachNimiShell() {
+  nimiActive.value = true
+  const controller = new AbortController()
+  let bound: { dispose: () => void } | null = null
+  const existing = getNimiShell()
+  if (existing?.ready) {
+    bound = bindNimiShell(existing)
+  }
+  const ready = bound
+    ? Promise.resolve(existing)
+    : waitForNimiShell({ signal: controller.signal, timeoutMs: 0 })
+        .then((shell) => {
+          if (controller.signal.aborted) return null
+          bound = bindNimiShell(shell)
+          return shell
+        })
+        .catch(() => null)
+  return {
+    ready,
+    dispose: () => {
+      controller.abort()
+      bound?.dispose()
+      bound = null
+      nimiActive.value = false
     }
   }
 }

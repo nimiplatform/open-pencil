@@ -1,4 +1,4 @@
-import type { NimiAppAccountBinding } from '@nimiplatform/kit/core/app-session'
+import { getNimiShell } from '@nimiplatform/app-shell'
 import { computed, watch } from 'vue'
 
 import { homeCloudServer } from '../servers/store'
@@ -9,7 +9,18 @@ const contextKey = computed(() => {
   return server?.account ? JSON.stringify([server.id, server.account.id]) : 'local-editor'
 })
 
-export const cloudAccountBinding: NimiAppAccountBinding = {
-  current: () => ({ contextKey: contextKey.value }),
-  subscribe: (listener) => watch(contextKey, listener, { flush: 'sync' })
+export function watchCloudAccountForNimi(): () => void {
+  return watch(
+    contextKey,
+    () => {
+      const shell = getNimiShell()
+      if (
+        shell?.session?.account.kind === 'app-session' &&
+        shell.snapshot.identity.status === 'signed-in'
+      ) {
+        void shell.session.account.signOut()
+      }
+    },
+    { flush: 'sync' }
+  )
 }

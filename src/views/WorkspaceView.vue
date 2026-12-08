@@ -5,7 +5,7 @@ import { useHead } from '@unhead/vue'
 import { whenever } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { nimiSession } from '@/app/nimi/session'
+import { nimiActive } from '@/app/nimi/session'
 
 import { readEmbedderOrigin } from '@open-pencil/embed'
 import { errorMessage } from '@open-pencil/std/errors'
@@ -326,7 +326,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div data-test-id="editor-root" class="flex flex-col" :class="nimiSession ? 'h-full w-full' : 'h-screen w-screen'">
+  <div data-test-id="editor-root" class="flex flex-col" :class="nimiActive ? 'h-full w-full' : 'h-screen w-screen'">
     <!-- First, because on the desktop it can be the window's title bar (`src/app/shell/title-bar`). -->
     <TabBar />
     <CloudMovingBanner />

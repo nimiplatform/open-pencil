@@ -106,7 +106,13 @@ export default defineConfig(async ({ command, mode }) => {
       Icons({ compiler: 'vue3', customCollections: { ai: aiIconCollection() } }),
       Components({ resolvers: [IconsResolver({ prefix: 'icon', customCollections: ['ai'] })] }),
       automation ? openPencilAutomationPlugin(command, host) : undefined,
-      vue(),
+      vue({
+        template: {
+          compilerOptions: {
+            isCustomElement: (tag) => tag.startsWith('nimi-')
+          }
+        }
+      }),
       metrics ? metricsBrandPlugin((outDir) => resolve(outDir, '..')) : openPencilPwaPlugin(nimi),
       cloudSite ? cloudSitePlugin() : undefined,
       thirdPartyNoticesPlugin(__dirname, resolve(__dirname, outDir))

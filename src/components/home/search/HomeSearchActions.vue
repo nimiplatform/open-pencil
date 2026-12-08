@@ -6,7 +6,7 @@ import type { DocumentKind } from '@open-pencil/scene-graph'
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
-import { captureNimiScope, nimiScope, nimiSession } from '@/app/nimi/session'
+import { captureNimiScope, nimiIsWebApp, nimiScope } from '@/app/nimi/session'
 import { pickDesignFromPC } from '@/app/document/open-from-pc'
 import { openFileInNewTab } from '@/app/tabs/open/file'
 import { toast } from '@/app/shell/ui'
@@ -115,7 +115,7 @@ watch(
         <template #leading><icon-lucide-folder-open class="size-3.5" /></template>
         {{ menu.open }}
       </AppButton>
-      <AppButton v-if="nimiSession?.account.kind === 'app-session'" :size="isTouch ? 'lg' : 'md'"
+      <AppButton v-if="nimiIsWebApp" :size="isTouch ? 'lg' : 'md'"
         variant="outline" :loading="openingFromPC" :disabled="!nimiScope" @click="openFromPC">
         {{ locale.startsWith('zh') ? '从主电脑打开副本…' : 'Open copy from PC…' }}
       </AppButton>

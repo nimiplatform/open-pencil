@@ -6,7 +6,7 @@ import type { Fill, SceneNode } from '@open-pencil/scene-graph'
 
 import type { EditorStore } from '@/app/editor/active-store'
 import { notificationMessages } from '@/app/i18n/notifications'
-import { captureNimiAI } from '@/app/nimi/session'
+import { NIMI_MAIN_SLOT_ID, captureNimiAI } from '@/app/nimi/session'
 import { toast } from '@/app/shell/ui'
 
 const activeStores = new WeakSet<EditorStore>()
@@ -54,7 +54,11 @@ export async function vectorizeImageNode(store: EditorStore, nodeId: string): Pr
     if (!preprocessed) throw new Error('Could not prepare this image for vectorization')
 
     const response = await generateText({
-      model: createNimiLocalAppVercelLanguageModel({ ai, executionMode: 'sync' }),
+      model: createNimiLocalAppVercelLanguageModel({
+        ai,
+        slotId: NIMI_MAIN_SLOT_ID,
+        executionMode: 'sync'
+      }),
       abortSignal: signal,
       maxRetries: 0,
       messages: [
