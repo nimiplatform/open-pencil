@@ -1,12 +1,26 @@
+schema_version: 2
 app_id: io.github.nimiplatform.open-pencil
 public_slug: open-pencil
-display_name: OpenPencil
-version: 0.18.0-beta.1.nimi.1
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+surface_tone: dark
+locales:
+  en:
+    display_name: OpenPencil
+    summary: Open a design file, adjust components and typography, then export selected layers as artwork or code.
+  zh:
+    display_name: OpenPencil
+    summary: 打开设计文件，调整组件与文字排版，再将选中的图层导出为图片或代码。
 app_access: [runtime.consume, integration.provide, integration.consume]
-capability_contract_refs: [text.generate]
-required_standardized_feature_refs: []
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Design Model
+    description: Primary text and tool-calling model for design chat, layout edits, and vectorization.
+    required: true
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1467
@@ -25,6 +39,19 @@ storage_policy:
     - path_pattern: OpenPencil renderer profile or browser origin storage
       purpose: Remember editor preferences, chats, drafts and recovery data on this device.
       expected_size_band: Kilobytes for settings to hundreds of megabytes for artwork.
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/open-pencil-shell-win32-x64
+      runtime_entry: payload/open-pencil-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/open-pencil-shell-darwin-arm64
+      runtime_entry: payload/open-pencil-shell.app/Contents/MacOS/open-pencil-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: [unmoderated-shared-content]
@@ -55,7 +82,6 @@ safety_profile:
     sensitive_data_categories: []
   high_impact_decision_uses: []
 metadata:
-  summary: Edit layered designs, work with components and vector paths, and export artwork or code.
   icon: assets/storefront/icon.png
   release_notes: RELEASE_NOTES.md
   author: Danila Poyarkov and OpenPencil contributors
@@ -70,16 +96,12 @@ metadata:
     brand: { accent_color: '#167C76', surface_tone: dark }
     locales:
       en:
-        display_name: OpenPencil
         tagline: An editable canvas for interface design
-        summary: Open a design file, adjust components and typography, then export selected layers as artwork or code.
         highlights:
           - { id: canvas, title: Design with chat, description: Describe a design and refine its editable layers in the canvas., showcase_id: web-atlas }
           - { id: measure, title: Refine spacing, description: Compare distances between elements as you position them., showcase_id: spacing }
       zh:
-        display_name: OpenPencil
         tagline: 用图层和组件绘制界面
-        summary: 打开设计文件，调整组件与文字排版，再将选中的图层导出为图片或代码。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - { id: canvas, title: 用对话编辑图层, description: 描述设计想法，在画布中逐层调整生成的作品。, showcase_id: web-atlas }
