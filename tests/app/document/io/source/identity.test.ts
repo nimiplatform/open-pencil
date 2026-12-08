@@ -58,6 +58,15 @@ afterEach(() => {
 })
 
 describe('saved document identity', () => {
+  test('canceling the browser picker leaves the document open without asking for a download name', async () => {
+    vi.spyOn(saveTargets, 'chooseBrowserFigSaveHandle').mockRejectedValue(new DOMException('Canceled', 'AbortError'))
+    const ask = vi.spyOn(saveTargets, 'chooseDownloadName')
+    const { actions, setSourceIdentity } = createSaveHarness(makeWritableHandle('current.fig'))
+    expect(await actions.saveFigFileAs()).toBe(false)
+    expect(ask).not.toHaveBeenCalled()
+    expect(setSourceIdentity).not.toHaveBeenCalled()
+  })
+
   test('tracks storage binding alongside local source identity', () => {
     const source = createDocumentSourceState()
     source.setSourceIdentity({ handle: null, path: '/tmp/local.fig' })

@@ -1,10 +1,14 @@
-import { messageStores } from '@open-pencil/vue/i18n'
+import { isAbortError } from '@open-pencil/std/errors'
 
 import { downloadBlob } from '@/app/document/io/browser'
 import { isFileWriteRefused } from '@/app/document/io/capability'
 import { documentFileName, documentNameFromFigPath } from '@/app/document/io/names'
 import { startSaveProgress, type SaveProgress } from '@/app/document/io/save/feedback'
-import { chooseBrowserFigSaveHandle, chooseTauriFigSavePath } from '@/app/document/io/save/targets'
+import {
+  chooseBrowserFigSaveHandle,
+  chooseDownloadName,
+  chooseTauriFigSavePath
+} from '@/app/document/io/save/targets'
 import type { NamedDocumentState } from '@/app/document/io/state'
 import type { DocumentSourceAccess } from '@/app/document/io/types'
 import { createDocumentWriter } from '@/app/document/io/write'
@@ -124,7 +128,15 @@ export function createSaveActions({
     }
 
     // The picker helper returns null when the browser has no File System Access API.
-    const handle = await chooseBrowserFigSaveHandle(state.documentKind)
+    let handle: FileSystemFileHandle | null = null
+    if (!globalThis.window?.openPencilDesktop) {
+      try {
+        handle = await chooseBrowserFigSaveHandle(state.documentKind)
+      } catch (error) {
+        if (isAbortError(error)) return false
+        throw error
+      }
+    }
     if (handle) {
       setStorageBinding(null)
       setDocumentKeeper(null)
@@ -150,9 +162,8 @@ export function createSaveActions({
       }
     }
 
-    const filename = prompt(
-      messageStores.files.get().saveAsPrompt,
-      getDownloadName() ?? documentFileName('Untitled', state.documentKind)
+    const filename = await chooseDownloadName(
+      getDownloadName() ?? documentFileName(state.documentName, state.documentKind)
     )
     if (!filename) return false
     return downloadBuilt(filename)
