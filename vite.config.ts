@@ -8,6 +8,10 @@ import IconsResolver from 'unplugin-icons/resolver'
 import Icons from 'unplugin-icons/vite'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig, loadEnv } from 'vite'
+import {
+  parseAppManifestV2,
+  projectShellBootstrapFromManifest
+} from '@nimiplatform/app-tools/vite'
 
 import { ensureBrandAssets } from '@open-pencil/brand-tools'
 import { openPencil } from '@open-pencil/core/node/vite'
@@ -56,6 +60,16 @@ export default defineConfig(async ({ command, mode }) => {
       alias: createOpenPencilAliases(__dirname, { cloud })
     },
     define: {
+      ...(nimiDesktop
+        ? {
+            __NIMI_APP_SHELL_BOOTSTRAP__: JSON.stringify(
+              projectShellBootstrapFromManifest(
+                parseAppManifestV2(readFileSync(resolve(__dirname, 'nimi.app.yaml'), 'utf8')),
+                { carrier: 'native' }
+              )
+            )
+          }
+        : {}),
       __OPENPENCIL_APP_VERSION__: JSON.stringify(packageJson.version),
       __OPENPENCIL_CLOUD__: JSON.stringify(cloud),
       __OPENPENCIL_CLOUD_SITE__: JSON.stringify(cloudSite),

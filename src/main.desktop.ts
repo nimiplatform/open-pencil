@@ -1,34 +1,19 @@
 import {
   ensureNimiShellMounted,
-  getNimiShell,
-  type NimiShellBootstrap
+  getNimiShell
 } from '@nimiplatform/app-shell/runtime'
 
-import { NIMI_MAIN_SLOT_ID, attachNimiShell, bindNimiShell } from '@/app/nimi/session'
+import { attachNimiShell, bindNimiShell } from '@/app/nimi/session'
 
-const DESKTOP_SHELL_BOOTSTRAP: NimiShellBootstrap = {
-  appId: 'io.github.nimiplatform.open-pencil',
-  displayName: 'OpenPencil',
-  surfaceTone: 'dark',
-  accessMode: 'auth-required',
-  carrier: 'native',
-  aiSlots: [
-    {
-      slotId: NIMI_MAIN_SLOT_ID,
-      capabilityContract: 'text.generate',
-      label: 'Design Model',
-      description:
-        'Primary text and tool-calling model for design chat, layout edits, and vectorization.',
-      required: true
-    }
-  ]
-}
-
-if (typeof document !== 'undefined' && !document.getElementById('nimi-shell-bootstrap')) {
+if (
+  typeof document !== 'undefined' &&
+  !document.getElementById('nimi-shell-bootstrap') &&
+  typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined'
+) {
   const script = document.createElement('script')
   script.id = 'nimi-shell-bootstrap'
   script.type = 'application/json'
-  script.textContent = JSON.stringify(DESKTOP_SHELL_BOOTSTRAP)
+  script.textContent = JSON.stringify(__NIMI_APP_SHELL_BOOTSTRAP__)
   ;(document.head ?? document.documentElement).appendChild(script)
 }
 
