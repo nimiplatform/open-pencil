@@ -55,9 +55,9 @@ function session() {
         client: {
           ai: {
             artifacts: {
-              upload: async ({ bytes, mimeType }: { bytes: Uint8Array; mimeType: string }) => {
-                uploads.push(bytes)
-                return { artifactId: 'uploaded-image', mimeType, sizeBytes: bytes.byteLength }
+              uploadStream: async ({ body, mimeType }: { body: Uint8Array; mimeType: string }) => {
+                uploads.push(body)
+                return { artifactId: 'uploaded-image', mimeType, sizeBytes: body.byteLength }
               }
             },
             scenario: {

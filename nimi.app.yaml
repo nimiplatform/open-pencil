@@ -102,7 +102,6 @@ metadata:
           - { id: measure, title: Refine spacing, description: Compare distances between elements as you position them., showcase_id: spacing }
       zh:
         tagline: 用图层和组件绘制界面
-        introduction_file: NIMI_APP.zh.md
         highlights:
           - { id: canvas, title: 用对话编辑图层, description: 描述设计想法，在画布中逐层调整生成的作品。, showcase_id: web-atlas }
           - { id: measure, title: 微调间距, description: 放置元素时查看画布上的距离。, showcase_id: spacing }
