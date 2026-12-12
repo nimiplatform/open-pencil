@@ -258,23 +258,10 @@ Copyright (c) 2026 Danila Poyarkov and OpenPencil contributors.
 
 The `nimi` branch adapts [upstream OpenPencil](https://github.com/open-pencil/open-pencil) at `1a6e6289946de6eacdeb26057fa32950fa42bb7d` (0.18.0-beta.1). It uses the original Vue editor with an Electron Desktop host and a separate hosted Web build. Use the project-local `pnpm exec nimi-app dev --shell electron` or `pnpm exec nimi-app dev --platform web` for Nimi development. Web access requires admission of the declared HTTPS source and a trusted certificate for that hostname.
 
-### Reproduce the Nimi development build
+### Develop the Nimi build
 
-On the machine used for adaptation, the two local package archives live under `.nimi/local/packages/`. App Tools `0.16.0-rc.22` recognizes compiled Hosted Web assets during source checks. The Vercel AI adapter `0.8.0-rc.4` forwards the selected AIConfig and its revision. This build uses the public SDK `0.24.0-rc.14` and Kit `0.24.0-rc.23`.
+Use the Node and pnpm versions in `package.json`. Run `pnpm install --frozen-lockfile` in the repository root to install public Nimi packages and the project’s Bun test runner. Check the declaration with `pnpm exec nimi-app check --production`.
 
-From the OpenPencil repository root, restore the saved development configuration and lock to use these archives.
+Select the design model from the Nimi button at the edge of the editor. Review, vision and short-title tasks can use separate models. See [the app introduction](NIMI_APP.md) for file and collaboration workflows.
 
-```sh
-cp .nimi/local/pnpm-workspace.yaml pnpm-workspace.yaml
-cp .nimi/local/pnpm-lock.yaml pnpm-lock.yaml
-pnpm install --frozen-lockfile
-```
-
-To return to public dependency resolution on this machine, restore the saved public workspace configuration. Once both candidate versions are available on npm, generate the public lock and verify the production checkout.
-
-```sh
-cp .nimi/local/public-pnpm-workspace.yaml pnpm-workspace.yaml
-pnpm install --lockfile-only
-pnpm install --frozen-lockfile
-pnpm exec nimi-app check --production
-```
+Run `pnpm run typecheck` and `pnpm run test:unit`. Use `pnpm run build:renderer:desktop` and `pnpm run build:electron` for desktop development or `pnpm run build:web:release` for the hosted site.

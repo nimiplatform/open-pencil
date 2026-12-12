@@ -7,3 +7,6 @@ packages/mermaid/src/upstream/** text eol=lf
 tools/release/release-packages/src/notices/rust.hbs -text
 
 LICENSE -text
+
+# The Kiwi schema printer emits LF and its round-trip test compares exact text.
+packages/kiwi/src/fig/schema/fig.kiwi text eol=lf

@@ -24,22 +24,28 @@ describe('writeFileAtomic', () => {
     const path = join(dir, 'doc.json')
     await writeFile(path, 'old')
     await chmod(path, 0o640)
+    const originalMode = (await stat(path)).mode
 
     await writeFileAtomic(path, 'new')
 
     expect(await readFile(path, 'utf8')).toBe('new')
-    expect((await stat(path)).mode & 0o777).toBe(0o640)
+    expect((await stat(path)).mode).toBe(originalMode)
     expect(await readdir(dir)).toEqual(['doc.json'])
   })
 
-  test('gives a new file the mode it is asked for', async () => {
+  test.each([0o600, 0o400])('applies the native file mode for %i', async (mode) => {
     const dir = await scratch()
     const path = join(dir, 'token.json')
+    // Windows represents only the writable bit. Compare with a file whose
+    // permissions were set directly, including the read-only case.
+    const reference = join(dir, 'reference')
+    await writeFile(reference, '')
+    await chmod(reference, mode)
 
-    await writeFileAtomic(path, new TextEncoder().encode('{}'), { mode: 0o600 })
+    await writeFileAtomic(path, new TextEncoder().encode('{}'), { mode })
 
     expect(await readFile(path, 'utf8')).toBe('{}')
-    expect((await stat(path)).mode & 0o777).toBe(0o600)
+    expect((await stat(path)).mode).toBe((await stat(reference)).mode)
   })
 
   test('writes a document through a symlink to the file it points at when asked', async () => {

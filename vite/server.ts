@@ -40,11 +40,7 @@ function hmrOptions(host: string | undefined, hmrURL: string | undefined): Serve
  * `hmrURL` is the server's own public address, for pages another server serves: the Cloud server
  * forwards their files here in `cloud:dev` but not WebSockets, so updates connect here directly.
  */
-export function createDevServerOptions(
-  host: string | undefined,
-  rootDir: string,
-  hmrURL?: string
-): ServerOptions {
+export function createDevServerOptions(host: string | undefined, rootDir: string, hmrURL?: string) {
   return {
     port: 1420,
     strictPort: true,
@@ -58,5 +54,5 @@ export function createDevServerOptions(
       // Ignore nested checkouts, not an active checkout whose own path contains .worktrees.
       ignored: [...WATCH_IGNORED, `${normalizePath(resolve(rootDir, '.worktrees'))}/**`]
     }
-  }
+  } satisfies ServerOptions
 }

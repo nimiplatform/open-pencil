@@ -1,6 +1,12 @@
 #!/usr/bin/env bun
 
-import { listHeavyUnitTests, listUnitTests, type UnitTestGroup, unitTestGroupNames } from './shards'
+import {
+  listHeavyUnitTests,
+  listUnitTests,
+  type UnitTestGroup,
+  unitTestGroupNames,
+  windowsTestBatches
+} from './shards'
 
 /**
  * Runs `bun test` over one shard group: quick files in one process, heavy files one per process.
@@ -73,14 +79,25 @@ async function runBunTest(files: string[], args: string[]): Promise<number> {
   return child.exited
 }
 
-// A group's light files share one process. Each heavy file gets its own, because one alone can
+// Light files share a process up to the Windows command-line limit. Each heavy file gets its own and can
 // take several gigabytes and a shared process would keep what earlier files left behind.
 // Coverage is collected per process, so a coverage run keeps every file in one.
 const coverage = bunTestArgs.some((arg) => arg.startsWith('--coverage'))
 const batches = coverage
   ? [{ label: 'tests', files: [...lightGroups.flatMap(({ files }) => files), ...heavyFiles] }]
   : [
-      ...lightGroups.map(({ name, files }) => ({ label: `${name} quick tests`, files })),
+      ...lightGroups.flatMap(({ name, files }) => {
+        const chunks =
+          process.platform === 'win32'
+            ? windowsTestBatches(files, [
+                process.execPath,
+                'test',
+                ...bunTestArgs,
+                '--pass-with-no-tests'
+              ])
+            : [files]
+        return chunks.map((paths) => ({ label: `${name} quick tests`, files: paths }))
+      }),
       ...heavyFiles.map((file) => ({ label: file, files: [file] }))
     ]
 // A name filter may match tests in only some of the batches; the others then have none to run.

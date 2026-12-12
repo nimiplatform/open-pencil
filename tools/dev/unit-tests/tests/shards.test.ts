@@ -9,7 +9,8 @@ import {
   listHeavyUnitTests,
   listUnitTests,
   pathsForUnitTestGroup,
-  unitTestGroupNames
+  unitTestGroupNames,
+  windowsTestBatches
 } from '../src/shards'
 
 const REPO_ROOT = await resolveWorkspaceRoot(import.meta.dir)
@@ -22,7 +23,9 @@ const OWN_SUITES = [
 ]
 
 async function discover(pattern: string): Promise<string[]> {
-  return Array.fromAsync(new Bun.Glob(pattern).scan({ cwd: REPO_ROOT }))
+  return Array.fromAsync(new Bun.Glob(pattern).scan({ cwd: REPO_ROOT }), (path) =>
+    path.replaceAll('\\', '/')
+  )
 }
 
 test('every central and package-local test belongs to exactly one shard', async () => {
@@ -125,4 +128,17 @@ test('a more specific path takes its files out of the broader group', async () =
   expect(render.length).toBeGreaterThan(0)
   expect(render.every((file) => file.startsWith('packages/core/tests/canvas/'))).toBe(true)
   expect(core.some((file) => file.startsWith('packages/core/tests/canvas/'))).toBe(false)
+})
+
+test('Windows batches keep every test path in order within the process argument limit', async () => {
+  const files = await listUnitTests('all')
+  const command = ['C:/Program Files/Bun/bun.exe', 'test', '--pass-with-no-tests']
+  const batches = windowsTestBatches(files, command)
+
+  expect(batches.length).toBeGreaterThan(1)
+  expect(batches.flat()).toEqual(files)
+  for (const batch of batches) {
+    expect([...command, ...batch].join(' ').length).toBeLessThan(32767)
+  }
+  expect(windowsTestBatches(files.slice(0, 3), command)).toEqual([files.slice(0, 3)])
 })

@@ -46,6 +46,29 @@ export const UNIT_TEST_GROUPS = {
 export type UnitTestGroup = keyof typeof UNIT_TEST_GROUPS | 'all'
 
 /**
+ * CreateProcessW accepts 32,767 UTF-16 code units including the terminator.
+ * Count a separator and quotes per argument, keeping each file in order and
+ * keeping each group in one process whenever it fits.
+ */
+export function windowsTestBatches(files: string[], command: string[]): string[][] {
+  const prefix = command.reduce((size, arg) => size + arg.length + 3, 0)
+  const batches: string[][] = []
+  let batch: string[] = []
+  let length = prefix
+  for (const file of files) {
+    if (batch.length && length + file.length + 3 > 32767) {
+      batches.push(batch)
+      batch = []
+      length = prefix
+    }
+    batch.push(file)
+    length += file.length + 3
+  }
+  if (batch.length) batches.push(batch)
+  return batches
+}
+
+/**
  * Fixture corpora of tens of megabytes; parsing one takes gigabytes, so every test that reads
  * them is heavy and runs in its own process.
  */

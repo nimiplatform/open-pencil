@@ -1,5 +1,7 @@
 import { CLI_ENTRY } from '#cli-tests/helpers/paths'
 
+import { repoPath } from '@open-pencil/test-support/paths'
+
 export interface CLIResult {
   stdout: string
   stderr: string
@@ -21,7 +23,9 @@ export interface CLIRunOptions {
  * trimmed.
  */
 export async function runCLI(args: string[], options: CLIRunOptions = {}): Promise<CLIResult> {
-  const proc = Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
+  // A CLI child is a normal Bun process and does not read the test preload.
+  const offlineFonts = repoPath('tests/helpers/fonts/offline-web.ts')
+  const proc = Bun.spawn([process.execPath, '--preload', offlineFonts, CLI_ENTRY, ...args], {
     stdout: 'pipe',
     stderr: 'pipe',
     stdin: options.stdin === undefined ? undefined : Buffer.from(options.stdin),
