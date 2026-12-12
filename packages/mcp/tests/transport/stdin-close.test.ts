@@ -6,10 +6,10 @@ import { join } from 'node:path'
 const ENTRY = Bun.resolveSync('#mcp/index', import.meta.dir)
 const READY = 'OpenPencil MCP server'
 
-const cleanups: Array<() => void> = []
+const cleanups: Array<() => Promise<void>> = []
 
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0)) cleanup()
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup()
 })
 
 /** A port nothing listens on, since Windows has no Unix socket for the server to use. */
@@ -24,7 +24,9 @@ function freePort(): number {
 /** Starts the server and waits until it reports that it is listening. */
 async function startServer(env: Record<string, string>) {
   const directory = mkdtempSync(join(tmpdir(), 'op-mcp-stdin-'))
-  const child = Bun.spawn(['bun', ENTRY], {
+  // Launch Bun directly. Killing a Windows package-manager shim leaves the
+  // server from the manual-start test running after the suite exits.
+  const child = Bun.spawn([process.execPath, ENTRY], {
     stdin: 'pipe',
     stdout: 'ignore',
     stderr: 'pipe',
@@ -36,8 +38,9 @@ async function startServer(env: Record<string, string>) {
       ...env
     }
   })
-  cleanups.push(() => {
+  cleanups.push(async () => {
     child.kill()
+    await child.exited
     rmSync(directory, { recursive: true, force: true })
   })
   const reader = child.stderr.getReader()
