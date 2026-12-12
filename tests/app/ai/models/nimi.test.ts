@@ -11,11 +11,14 @@ afterEach(() => {
 })
 
 test.each([
-  { revision: '0', expectedSelection: { slotId: 'main' } },
-  { revision: '2', expectedSelection: { slotId: 'main', expectedRevision: '2' } }
-])(
-  'a ready route can answer with revision %p on the main slot',
-  async ({ revision, expectedSelection }) => {
+  { role: 'design', revision: '0', expectedSelection: { slotId: 'main' } },
+  { role: 'design', revision: '2', expectedSelection: { slotId: 'main', expectedRevision: '2' } },
+  { role: 'fast', revision: '3', expectedSelection: { slotId: 'fast', expectedRevision: '3' } },
+  { role: 'review', revision: '4', expectedSelection: { slotId: 'review', expectedRevision: '4' } },
+  { role: 'vision', revision: '5', expectedSelection: { slotId: 'main', expectedRevision: '5' } }
+] as const)(
+  'resolves a role and sends its selected revision %p',
+  async ({ role, revision, expectedSelection }) => {
     const queries: unknown[] = []
     const calls: Array<{ input: unknown; options: unknown }> = []
     const signal = new AbortController().signal
@@ -26,8 +29,10 @@ test.each([
           signal,
           client: {
             aiConfig: {
-              get: async (query?: unknown) => {
-                queries.push(query)
+              get: async (query: { slotId: string }) => {
+                queries.push(query.slotId)
+                if (query.slotId === 'vision')
+                  return { config: null, effectiveSelections: [], revision: '0' }
                 return {
                   revision,
                   effectiveSelections: [
@@ -62,13 +67,11 @@ test.each([
         }
       }
     })
-    const runtime = await createAIModelRuntime('design')
+    const runtime = await createAIModelRuntime(role)
     expect(runtime.takesImages).toBe(true)
     expect(await askModel(runtime, { text: '检查' })).toBe('设计')
-    expect(queries.length).toBeGreaterThanOrEqual(1)
-    expect(queries.every((q) => (q as { slotId?: string } | undefined)?.slotId === 'main')).toBe(
-      true
-    )
+    expect(queries).toContain(role === 'design' ? 'main' : role)
+    expect(queries.at(-1)).toBe(expectedSelection.slotId)
     expect(calls).toHaveLength(1)
     expect(calls[0]?.input).toMatchObject({ type: 'text-generate' })
     expect(calls[0]?.options).toMatchObject({ selection: expectedSelection })
@@ -99,4 +102,31 @@ test('a model lookup from a disconnected session cannot re-enable chat', async (
   await pending.promise
   expect(modelSnapshot.value).toBeUndefined()
   expect(nimiAIReady.value).toBe(false)
+})
+
+test('an explicitly blocked review does not send the design to the primary model', async () => {
+  const requests: string[] = []
+  nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
+    runtime: {
+      status: 'connected',
+      scope: {
+        signal: new AbortController().signal,
+        client: {
+          aiConfig: {
+            get: async ({ slotId }: { slotId: string }) => {
+              requests.push(slotId)
+              return {
+                revision: '1',
+                config: {},
+                effectiveSelections: [{ capabilityContract: 'text.generate', state: 'blocked' }]
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  requests.length = 0
+  await expect(createAIModelRuntime('review')).rejects.toThrow()
+  expect(requests).toEqual(['review'])
 })

@@ -11,8 +11,6 @@ import { nimiActive, nimiIsWebApp, nimiState } from '@/app/nimi/session'
 import { interfaceScalePreference } from '@/app/shell/interface-scale'
 import { animationsEnabled } from '@/app/shell/motion'
 
-import iconUrl from '../assets/storefront/icon.png'
-
 /**
  * What every page of the app shares: the document's language, direction, interface size, and
  * motion policy. The editor's services and dialogs belong to its layout, which embeds never load.
@@ -54,22 +52,14 @@ useHead({
   <MotionConfig :reduced-motion="animationsEnabled ? 'never' : 'always'">
     <ConfigProvider :dir="dir">
       <TooltipProvider :delay-duration="400">
-        <div v-if="nimiActive" class="flex h-full min-h-0 flex-col">
-          <header
-            v-if="editorView"
-            class="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-panel px-3 py-1.5 text-xs"
-          >
-            <div class="flex items-center gap-2">
-              <img :src="iconUrl" alt="" class="size-5 rounded" />
-              <nimi-model-pill slot-id="main" />
-            </div>
-            <nimi-status-pill variant="pill" align="end" />
-          </header>
-          <main v-if="editorView" :key="editorView" class="relative min-h-0 flex-1 overflow-hidden">
-            <RouterView />
-          </main>
-        </div>
-        <RouterView v-else />
+        <RouterView v-if="!nimiActive" />
+        <main
+          v-else-if="editorView"
+          :key="editorView"
+          class="relative h-full min-h-0 overflow-hidden"
+        >
+          <RouterView />
+        </main>
       </TooltipProvider>
     </ConfigProvider>
   </MotionConfig>

@@ -42,7 +42,7 @@ async function imageEditor() {
 }
 
 /** The public AI boundary captures the uploaded pixels and holds the response until the test releases it. */
-function session() {
+function session(takesImages = true) {
   const controller = new AbortController()
   const submitted = Promise.withResolvers<unknown>()
   const response = Promise.withResolvers<string>()
@@ -53,6 +53,21 @@ function session() {
       scope: {
         signal: controller.signal,
         client: {
+          aiConfig: {
+            get: async () => ({
+              revision: '4',
+              effectiveSelections: [
+                {
+                  capabilityContract: 'text.generate',
+                  state: 'ready',
+                  resource: {
+                    oneofKind: 'external',
+                    external: { target: { supportedFeatures: takesImages ? ['input.image'] : [] } }
+                  }
+                }
+              ]
+            })
+          },
           ai: {
             artifacts: {
               uploadStream: async ({ body, mimeType }: { body: Uint8Array; mimeType: string }) => {
@@ -61,8 +76,8 @@ function session() {
               }
             },
             scenario: {
-              execute: async (input: unknown) => {
-                submitted.resolve(input)
+              execute: async (input: unknown, options: unknown) => {
+                submitted.resolve({ input, options })
                 return {
                   output: {
                     type: 'text-generate',
@@ -90,8 +105,10 @@ test.each(['ready', 'image replaced', 'session ended'] as const)(
     const model = session()
     try {
       const work = vectorizeImageNode(store, image.id)
-      const input = await model.submitted.promise
-      expect(input).toMatchObject({ type: 'text-generate' })
+      expect(await model.submitted.promise).toMatchObject({
+        input: { type: 'text-generate' },
+        options: { selection: { slotId: 'vision', expectedRevision: '4' } }
+      })
       expect(model.uploads[0]?.slice(0, 8)).toEqual(
         Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])
       )
@@ -126,3 +143,17 @@ test.each(['ready', 'image replaced', 'session ended'] as const)(
     }
   }
 )
+
+test('a text-only selection cannot upload or change the selected bitmap', async () => {
+  const { store, image, renderer } = await imageEditor()
+  const model = session(false)
+  try {
+    await vectorizeImageNode(store, image.id)
+    expect(model.uploads).toHaveLength(0)
+    expect(store.graph.getNode(image.id)?.type).toBe('RECTANGLE')
+    expect(canVectorizeImageNode(store)).toBe(true)
+  } finally {
+    store.dispose()
+    renderer.destroy()
+  }
+})

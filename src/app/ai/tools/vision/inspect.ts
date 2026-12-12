@@ -37,7 +37,7 @@ export async function inspectRenderedDesign(
 ): Promise<VisualInspectionResult | { error: string }> {
   const runtime = await dependencies.createRuntime('vision')
   if (!runtime?.takesImages) {
-    return { error: 'Configure a vision-capable model in Settings to inspect rendered designs.' }
+    return { error: 'Choose a model that accepts images to inspect this design.' }
   }
 
   const pageId = runPageId(store)

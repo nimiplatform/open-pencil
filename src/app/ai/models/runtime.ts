@@ -3,6 +3,7 @@ import { wrapLanguageModel } from 'ai'
 import { ref } from 'vue'
 
 import { providerKind } from '@open-pencil/core/constants'
+import { messageStores } from '@open-pencil/vue/i18n'
 
 import { modelConnection } from '@/app/ai/models/store'
 import type { AIModelConnection, AIModelRole } from '@/app/ai/models/types'
@@ -70,18 +71,26 @@ export type AIModelRuntime = {
   signal: AbortSignal
 }
 
-/** All four editor tasks use the text capability configured for this App in Nimi. */
-export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelRuntime> {
+export async function createAIModelRuntime(role: AIModelRole): Promise<AIModelRuntime> {
   const { client, signal } = captureNimiScope()
-  const { revision, effectiveSelections } = await client.aiConfig.get({ slotId: NIMI_MAIN_SLOT_ID })
+  let slotId = role === 'design' ? NIMI_MAIN_SLOT_ID : role
+  let snapshot = await client.aiConfig.get({ slotId })
   signal.throwIfAborted()
+
+  // An unassigned role inherits Design. Never reroute a blocked or unavailable choice.
+  if (
+    slotId !== NIMI_MAIN_SLOT_ID &&
+    snapshot.config === null &&
+    !snapshot.effectiveSelections.length
+  ) {
+    slotId = NIMI_MAIN_SLOT_ID
+    snapshot = await client.aiConfig.get({ slotId })
+    signal.throwIfAborted()
+  }
+  const { revision, effectiveSelections } = snapshot
   const selection = effectiveSelections.find((item) => item.capabilityContract === 'text.generate')
-  if (!selection)
-    throw new Error(
-      'Nimi has no effective text.generate selection. Choose a text model in Nimi settings.'
-    )
-  if (selection.state !== 'ready' || !selection.resource) {
-    throw new Error(`Nimi text.generate: ${selection.state}. ${selection.reasons.join(', ')}`)
+  if (selection?.state !== 'ready' || !selection.resource) {
+    throw new Error(messageStores.ai.get().chatModelNotFound)
   }
   const resource = selection.resource
   const features =
@@ -103,11 +112,11 @@ export async function createAIModelRuntime(_role: AIModelRole): Promise<AIModelR
   const protectedModel = createNimiLocalAppVercelLanguageModel({
     ai: client.ai,
     executionMode: 'sync',
-    slotId: NIMI_MAIN_SLOT_ID,
+    slotId,
     ...(expectedRevision || 'expectedLocalLoadoutRef' in localExpectation
       ? {
           selection: {
-            slotId: NIMI_MAIN_SLOT_ID,
+            slotId,
             ...(expectedRevision ? { expectedRevision } : {}),
             ...localExpectation
           }

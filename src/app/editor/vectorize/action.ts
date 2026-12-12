@@ -1,12 +1,11 @@
-import { createNimiLocalAppVercelLanguageModel } from '@nimiplatform/sdk-adapter-vercel-ai'
-import { generateText } from 'ai'
-
 import { preprocessForVectorize, svgToVectorPaths } from '@open-pencil/core/vector'
 import type { Fill, SceneNode } from '@open-pencil/scene-graph'
+import { messageStores } from '@open-pencil/vue/i18n'
 
+import { askModel } from '@/app/ai/models/ask'
+import { createAIModelRuntime } from '@/app/ai/models/runtime'
 import type { EditorStore } from '@/app/editor/active-store'
 import { notificationMessages } from '@/app/i18n/notifications'
-import { NIMI_MAIN_SLOT_ID, captureNimiAI } from '@/app/nimi/session'
 import { toast } from '@/app/shell/ui'
 
 const activeStores = new WeakSet<EditorStore>()
@@ -42,40 +41,23 @@ export async function vectorizeImageNode(store: EditorStore, nodeId: string): Pr
 
   activeStores.add(store)
   try {
-    const { ai, signal } = captureNimiAI()
     const imageBytes = graph.images.get(fill.imageHash)
     if (!imageBytes) {
       toast.error(notificationMessages.get().vectorizeImageMissing)
       return
     }
 
+    const runtime = await createAIModelRuntime('vision')
+    if (!runtime.takesImages) throw new Error(messageStores.ai.get().visionModelUnavailable)
     toast.info(notificationMessages.get().vectorizingImage)
     const preprocessed = preprocessForVectorize(imageBytes, () => store.renderer?.ck ?? null)
     if (!preprocessed) throw new Error('Could not prepare this image for vectorization')
 
-    const response = await generateText({
-      model: createNimiLocalAppVercelLanguageModel({
-        ai,
-        slotId: NIMI_MAIN_SLOT_ID,
-        executionMode: 'sync'
-      }),
-      abortSignal: signal,
-      maxRetries: 0,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: 'Trace this image as an editable SVG. Preserve its proportions and prominent boundaries, colors and holes. Return only an SVG document with filled paths and a matching viewBox. Do not embed the input raster.'
-            },
-            { type: 'file', data: preprocessed.pngBytes, mediaType: 'image/png' }
-          ]
-        }
-      ]
+    const response = await askModel(runtime, {
+      text: 'Trace this image as an editable SVG. Preserve proportions, boundaries, colors and holes. Return only an SVG with filled paths and a matching viewBox. Do not embed the bitmap.',
+      images: [{ data: preprocessed.pngBytes, mediaType: 'image/png' }]
     })
-    signal.throwIfAborted()
-    const svg = response.text.trim().replace(/^```(?:svg|xml)?\s*|\s*```$/g, '')
+    const svg = response.trim().replace(/^```(?:svg|xml)?\s*|\s*```$/g, '')
     if (!svg.startsWith('<svg') || svg.length > 4 * 1024 * 1024)
       throw new Error('The model did not return an editable SVG.')
     if (store.graph !== graph) throw new Error('The document changed before vectorization finished')

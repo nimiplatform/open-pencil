@@ -40,7 +40,6 @@ import SettingsBreadcrumb from '@/components/settings/layout/SettingsBreadcrumb.
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
 import MCPWorkspacePanel from '@/components/settings/mcp/MCPWorkspacePanel.vue'
 import MediaSettingsPanel from '@/components/settings/media/MediaSettingsPanel.vue'
-import NimiModelsPanel from '@/components/settings/models/NimiModelsPanel.vue'
 import NotificationSettingsSection from '@/components/settings/notifications/NotificationSettingsSection.vue'
 import PrivacySettingsPanel from '@/components/settings/privacy/PrivacySettingsPanel.vue'
 import PromptsSettingsPanel from '@/components/settings/prompts/PromptsSettingsPanel.vue'
@@ -66,6 +65,7 @@ import {
 
 const { isMobile } = useViewportKind()
 const settings = useMessages('settings')
+const ai = useMessages('ai')
 const common = useMessages('common')
 const navigation = provideSettingsNavigation()
 tryOnScopeDispose(registerSettingsNavigation(navigation.request))
@@ -94,7 +94,7 @@ const groups = computed<{ label: string; sections: SectionItem[] }[]>(() => [
   {
     label: settings.value.groupAI,
     sections: [
-      { value: 'ai', label: settings.value.models, icon: IconSparkles },
+      { value: 'ai', label: ai.value.chatSettings, icon: IconSparkles },
       { value: 'tools', label: settings.value.toolAccess, icon: IconSlidersHorizontal },
       { value: 'skills', label: settings.value.skills, icon: IconBookOpen },
       { value: 'prompts', label: settings.value.prompts, icon: IconMessageSquareText },
@@ -214,7 +214,6 @@ function onOpenChange(open: boolean): void {
       <AppTabsContent value="ai" as-child>
         <section class="flex min-h-0 min-w-0 flex-1 flex-col" data-test-id="settings-ai-panel">
           <SettingsPage>
-            <NimiModelsPanel />
             <ChatSettingsSection />
           </SettingsPage>
         </section>

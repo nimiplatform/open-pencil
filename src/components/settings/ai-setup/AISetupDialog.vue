@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import { useMessages } from '@open-pencil/vue/i18n'
+
 import {
   aiSetupDialogOpen,
   aiSetupOffersTour,
   closeAISetup
 } from '@/app/ai/models/settings/onboarding/dialog'
 import { openTour } from '@/app/demo/document'
-import { openSettingsDialog } from '@/app/settings/dialog'
-import { useMessages } from '@open-pencil/vue/i18n'
+import { openNimiModelDrawer } from '@/app/nimi/session'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import { AppDialogHeader, AppDialogFooter, AppDialogRoot } from '@/components/ui/dialog'
 
@@ -19,9 +20,9 @@ function onOpenChange(open: boolean): void {
   if (!open) closeAISetup()
 }
 
-function openAdvancedSettings(): void {
+function chooseModel(): void {
   closeAISetup()
-  openSettingsDialog('ai')
+  openNimiModelDrawer()
 }
 
 const tourOpening = ref(false)
@@ -56,10 +57,15 @@ async function takeTour(): Promise<void> {
     @update:open="onOpenChange"
   >
     <AppDialogHeader :heading="ai.aiSetupWelcomeTitle" />
-    <AISetupWelcome :offers-tour="aiSetupOffersTour" :tour-opening="tourOpening" :tour-failed="tourFailed" @tour="takeTour" />
+    <AISetupWelcome
+      :offers-tour="aiSetupOffersTour"
+      :tour-opening="tourOpening"
+      :tour-failed="tourFailed"
+      @tour="takeTour"
+    />
     <AppDialogFooter>
       <AppButton @click="closeAISetup">{{ ai.aiSetupSkip }}</AppButton>
-      <AppButton color="primary" @click="openAdvancedSettings">Nimi AI</AppButton>
+      <AppButton color="primary" @click="chooseModel">{{ ai.selectModel }}</AppButton>
     </AppDialogFooter>
   </AppDialogRoot>
 </template>

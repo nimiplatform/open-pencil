@@ -34,7 +34,7 @@ import { didHitStepLimit } from '@/app/ai/tools'
 import { cloudBillingURL } from '@/app/cloud/integration'
 import { getActiveEditorStore, getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 import { useDateFormat } from '@/app/i18n/date'
-import { openSettingsDialog } from '@/app/settings/dialog'
+import { nimiScope, openNimiModelDrawer } from '@/app/nimi/session'
 import { openExternalLink, toast } from '@/app/shell/ui'
 import { activeTab } from '@/app/tabs'
 import ChatContextMeter from '@/components/chat/ChatContextMeter.vue'
@@ -42,7 +42,6 @@ import ChatContextWarning from '@/components/chat/ChatContextWarning.vue'
 import ChatFollowAgentsToggle from '@/components/chat/ChatFollowAgentsToggle.vue'
 import ChatHistory from '@/components/chat/ChatHistory.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
-import { nimiScope } from '@/app/nimi/session'
 import ChatProviderSetup from '@/components/chat/ChatProviderSetup.vue'
 import ChatRunLocation from '@/components/chat/ChatRunLocation.vue'
 import ChatTranscript from '@/components/chat/ChatTranscript.vue'
@@ -76,7 +75,7 @@ const submission = useChatSubmission({
   clearFailure: clearChatFailure,
   getEditor: getActiveEditorStore,
   messages: computed(() => ({
-    openSettings: ai.value.openProviderSettingsAction,
+    openSettings: ai.value.selectModel,
     requestFailed: ai.value.chatRequestFailed,
     visionUnavailable: ai.value.visionModelUnavailable,
     cloudUnavailable: ai.value.chatCloudUnavailable,
@@ -90,8 +89,8 @@ const submission = useChatSubmission({
     }
   })),
   reportError: toast.error,
-  openModelSettings: () => openSettingsDialog('ai'),
-  openSetup: () => openSettingsDialog('ai'),
+  openModelSettings: () => openNimiModelDrawer('vision'),
+  openSetup: () => openNimiModelDrawer(),
   prepare: (current, text) => compaction.compactIfFull(current, text)
 })
 
@@ -422,7 +421,7 @@ function failureAction(failedId: string | undefined): { label: string; run: () =
     return { label: ai.value.manageCloudPlanAction, run: () => void openExternalLink(billingURL) }
   }
   return failureHasSettingsAction.value
-    ? { label: ai.value.openProviderSettingsAction, run: () => openSettingsDialog('ai') }
+    ? { label: ai.value.selectModel, run: () => openNimiModelDrawer() }
     : { label: ai.value.retryRequest, run: () => retryFailed(failedId) }
 }
 watch(
@@ -534,7 +533,8 @@ function handleStop() {
           @fix-review="fixReview"
           :nodes-live="!history.readOnly.value"
           :interactive="
-            isConfigured && chat !== null &&
+            isConfigured &&
+            chat !== null &&
             !submission.busy.value &&
             !compaction.compacting.value &&
             !review.reviewing.value
@@ -573,8 +573,8 @@ function handleStop() {
         :heading="ai.chatAgentNotInstalled"
       >
         <template #actions>
-          <AppButton size="xs" variant="outline" @click="openSettingsDialog('ai')">
-            {{ ai.openProviderSettingsAction }}
+          <AppButton size="xs" variant="outline" @click="openNimiModelDrawer()">
+            {{ ai.selectModel }}
           </AppButton>
         </template>
       </AppAlert>

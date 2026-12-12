@@ -19,8 +19,23 @@ ai_slots:
   - slot_id: main
     capability_contract: text.generate
     label: Design Model
-    description: Primary text and tool-calling model for design chat, layout edits, and vectorization.
+    description: Edit the canvas in chat with a model that supports tools. Other tasks use it unless you select another model below.
     required: true
+  - slot_id: review
+    capability_contract: text.generate
+    label: Design review
+    description: Review a selection and suggest changes. An image-capable model can also inspect the rendered layout.
+    required: false
+  - slot_id: vision
+    capability_contract: text.generate
+    label: Image input
+    description: Inspect screenshots and convert bitmaps to editable paths. Choose a model that accepts images.
+    required: false
+  - slot_id: fast
+    capability_contract: text.generate
+    label: Conversation titles
+    description: Name a conversation from its first exchange.
+    required: false
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1467

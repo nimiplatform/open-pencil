@@ -29,8 +29,7 @@ export const modelSnapshot =
   shallowRef<
     Awaited<ReturnType<NonNullable<typeof nimiScope.value>['client']['aiConfig']['get']>>
   >()
-export const modelIssue = shallowRef('')
-export const textSelection = computed(() =>
+const textSelection = computed(() =>
   modelSnapshot.value?.effectiveSelections.find(
     (selection) => selection.capabilityContract === 'text.generate'
   )
@@ -40,7 +39,7 @@ export const nimiAIReady = computed(
 )
 
 let latestRead = 0
-export async function refreshModelSnapshot() {
+async function refreshModelSnapshot() {
   const scope = nimiScope.value
   if (!scope) return
   const read = ++latestRead
@@ -48,12 +47,10 @@ export async function refreshModelSnapshot() {
     const snapshot = await scope.client.aiConfig.get({ slotId: NIMI_MAIN_SLOT_ID })
     if (scope === nimiScope.value && read === latestRead) {
       modelSnapshot.value = snapshot
-      modelIssue.value = ''
     }
-  } catch (error) {
+  } catch {
     if (scope === nimiScope.value && read === latestRead) {
       modelSnapshot.value = undefined
-      modelIssue.value = error instanceof Error ? error.message : String(error)
     }
   }
 }
@@ -61,7 +58,6 @@ watch(
   nimiScope,
   () => {
     modelSnapshot.value = undefined
-    modelIssue.value = ''
     void refreshModelSnapshot()
   },
   { flush: 'sync' }
@@ -75,16 +71,8 @@ export function captureNimiScope() {
   return runtime.scope
 }
 
-export function captureNimiAI() {
-  const { client, signal } = captureNimiScope()
-  return { ai: client.ai, signal }
-}
-
-export function openNimiModelDrawer(slotId: string = NIMI_MAIN_SLOT_ID): boolean {
-  const shell = nimiShell.value ?? getNimiShell()
-  if (!shell) return false
-  shell.openModelDrawer(slotId)
-  return true
+export function openNimiModelDrawer(slotId = NIMI_MAIN_SLOT_ID): void {
+  nimiShell.value?.openModelDrawer(slotId)
 }
 
 export function bindNimiShell(shell: NimiShellElement) {
@@ -93,13 +81,13 @@ export function bindNimiShell(shell: NimiShellElement) {
   const sync = () => {
     nimiState.value = shell.snapshot
   }
-  const onSlotChange = () => {
-    sync()
-    void refreshModelSnapshot()
+  const onSlotChange = (event: Event) => {
+    if ((event as CustomEvent<{ slotId: string }>).detail.slotId === NIMI_MAIN_SLOT_ID)
+      void refreshModelSnapshot()
   }
   const onFocus = () => {
     void shell.refreshSlots()
-    void refreshModelSnapshot()
+    if (!modelSnapshot.value) void refreshModelSnapshot()
   }
   shell.addEventListener('nimi:ready', sync)
   shell.addEventListener('nimi:state-change', sync)

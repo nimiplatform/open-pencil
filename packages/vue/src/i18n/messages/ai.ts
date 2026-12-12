@@ -242,7 +242,8 @@ export const aiMessageDefaults = {
     'The provider account has insufficient credit or quota. Top it up and try again.',
   chatOutputLimit:
     'The model ran out of output tokens while reasoning. Raise Max output tokens or lower reasoning effort.',
-  chatModelNotFound: 'The selected model is unavailable. Choose another model in Settings.',
+  chatModelNotFound:
+    'The selected model is unavailable. Choose another with the Nimi button at the edge of the window.',
   chatNetworkFailed: 'OpenPencil could not reach the provider. Check your connection and endpoint.',
   chatRateLimited: 'The provider rate limit was reached. Wait a moment and try again.',
   chatRequestFailed: 'The model request failed. Check the provider settings and try again.',
@@ -270,7 +271,8 @@ export const aiMessageDefaults = {
   manageCloudPlanAction: 'Manage plan',
   chatCloudUnavailable:
     'OpenPencil Cloud AI is unavailable. Sign in to OpenPencil Cloud and choose a workspace in Settings.',
-  visionModelUnavailable: 'Choose a Vision model in Settings before attaching images.',
+  visionModelUnavailable:
+    'Choose a model that accepts images with the Nimi button at the edge of the window.',
   chatPiCompanionMissing: 'Pi needs the Harness companion. Run guided setup to install it.',
   chatPiCompanionOutdated:
     'The Harness companion doesn’t match this version of OpenPencil. Run guided setup to update it.',
@@ -536,7 +538,7 @@ export const aiMessageDefaults = {
   reviewFix: 'Fix these',
   reviewFixRequest: params('Fix the issues this design review found:\n\n{findings}'),
   reviewFailed: 'The design could not be reviewed.',
-  reviewNoModel: 'Assign a model to Review or Design in Settings to review designs.',
+  reviewNoModel: 'Choose a model for design review using the Nimi button.',
   reviewImagesUnreadable:
     'The Review model cannot read images, so it cannot compare the design with an attached image.',
   reviewEmpty: 'There is nothing on this page to review.',
