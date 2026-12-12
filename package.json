@@ -162,7 +162,7 @@
     "build:web:release": "pnpm run build:packages && vite build --config vite.web.config.ts --mode web-release",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "pnpm run build:renderer:desktop && pnpm run build:electron && node scripts/package-electron-production.mjs",
-    "test:app": "pnpm run typecheck && pnpm run test:unit",
+    "test:app": "node --test \"tests/electron/*.test.mjs\" && pnpm run typecheck && pnpm run test:unit",
     "dev:shell": "nimi-app dev",
     "dev:electron": "nimi-app dev --shell electron",
     "sync": "nimi-app sync",

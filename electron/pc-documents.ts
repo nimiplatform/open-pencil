@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { open, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
-import { BrowserWindow, dialog } from 'electron'
 import type { NimiIntegrationProviderCall, NimiLocalAppIntegrationClient } from '@nimiplatform/sdk/app'
 import {
   PC_DESIGN_CHUNK_BYTES, PC_DESIGN_CLOSE, PC_DESIGN_INTEGRATION, PC_DESIGN_MAX_BYTES,
   PC_DESIGN_PICK, PC_DESIGN_READ,
-} from '../src/app/document/pc-contract.js'
+} from '../src/app/document/pc-contract.ts'
 
 const string = { type: 'string' }
 const number = { type: 'integer', minimum: 0 }
 const formats = ['fig', 'pen', 'jam', 'deck', 'drawio', 'dio']
+const idleLimit = 15 * 60_000
 function schema(properties: Record<string, object>) {
   return JSON.stringify({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 }
@@ -24,7 +24,10 @@ const operations = [
   operation(PC_DESIGN_CLOSE, 'Finish reading the selected design', { id: string }, { closed: { type: 'boolean' } }),
 ]
 
-export function providePcDocuments(integration: NimiLocalAppIntegrationClient, editor: () => BrowserWindow | undefined) {
+export function providePcDocuments(
+  integration: NimiLocalAppIntegrationClient,
+  pickFile: (extensions: string[]) => Promise<string | undefined>
+) {
   const files = new Map<string, { owner: string; file: FileHandle; size: number; mtimeMs: number; touched: number }>()
   let live = true
   let picking = false
@@ -35,21 +38,17 @@ export function providePcDocuments(integration: NimiLocalAppIntegrationClient, e
     await held?.file.close()
   }
   async function execute(call: NimiIntegrationProviderCall) {
+    if (call.targetRef !== target) throw new Error('DOCUMENT_OPERATION_UNAVAILABLE')
     if (!call.consumerRef) throw new Error('DOCUMENT_CONSUMER_REQUIRED')
     const input = JSON.parse(call.inputJson)
     if (call.operation === PC_DESIGN_PICK) {
-      const window = editor()
-      if (!window || window.isDestroyed()) throw new Error('DOCUMENT_EDITOR_UNAVAILABLE')
       if (picking) throw new Error('DOCUMENT_PICKER_BUSY')
       picking = true
       try {
-        const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-          title: 'Choose a design to send to the connected OpenPencil client',
-          properties: ['openFile'], filters: [{ name: 'Design files', extensions: formats }],
-        })
-        if (canceled) return { id: '', name: '', size: 0 }
-        const chosen = filePaths[0]
-        if (!chosen || !formats.includes(path.extname(chosen).slice(1).toLowerCase())) throw new Error('DOCUMENT_FORMAT_UNSUPPORTED')
+        const chosen = await pickFile(formats)
+        if (!live) throw new Error('DOCUMENT_SESSION_ENDED')
+        if (!chosen) return { id: '', name: '', size: 0 }
+        if (!formats.includes(path.extname(chosen).slice(1).toLowerCase())) throw new Error('DOCUMENT_FORMAT_UNSUPPORTED')
         const file = await open(chosen, 'r')
         try {
           const { size, mtimeMs } = await file.stat().then(info => {
@@ -66,6 +65,10 @@ export function providePcDocuments(integration: NimiLocalAppIntegrationClient, e
     }
     const held = files.get(input.id)
     if (!held || held.owner !== call.consumerRef) throw new Error('DOCUMENT_HANDLE_UNAVAILABLE')
+    if (Date.now() - held.touched >= idleLimit) {
+      await release(input.id)
+      throw new Error('DOCUMENT_HANDLE_UNAVAILABLE')
+    }
     if (call.operation === PC_DESIGN_CLOSE) {
       await release(input.id)
       return { closed: true }
@@ -77,6 +80,7 @@ export function providePcDocuments(integration: NimiLocalAppIntegrationClient, e
     const bytes = Buffer.alloc(Math.min(PC_DESIGN_CHUNK_BYTES, held.size - offset))
     const { bytesRead } = await held.file.read(bytes, 0, bytes.length, offset)
     const current = await held.file.stat()
+    if (files.get(input.id) !== held) throw new Error('DOCUMENT_HANDLE_UNAVAILABLE')
     if (bytesRead !== bytes.length || current.size !== held.size || current.mtimeMs !== held.mtimeMs) {
       await release(input.id)
       throw new Error('DOCUMENT_CHANGED')
@@ -90,7 +94,7 @@ export function providePcDocuments(integration: NimiLocalAppIntegrationClient, e
     if (live) await integration.completeProvider({ callId: call.callId, resultJson, errorCode })
   }
   const timer = setInterval(() => {
-    for (const [id, item] of files) if (Date.now() - item.touched > 15 * 60_000) void release(id)
+    for (const [id, item] of files) if (Date.now() - item.touched >= idleLimit) void release(id)
   }, 60_000)
   timer.unref()
   function stop() {

@@ -82,7 +82,16 @@ void app.whenReady().then(async () => {
     appCommandHandlers: { ...designMcp.handlers, ...openedDesigns.handlers, ...symbolHandlers(currentDir, app.isPackaged) },
     onSessionReady: services => {
       pcDocuments?.stop();
-      pcDocuments = providePcDocuments(services.integration, () => editorWindow);
+      pcDocuments = providePcDocuments(services.integration, async extensions => {
+        const window = editorWindow;
+        if (!window || window.isDestroyed()) throw new Error('DOCUMENT_EDITOR_UNAVAILABLE');
+        const result = await dialog.showOpenDialog(window, {
+          title: 'Choose a design to send to the connected OpenPencil client',
+          properties: ['openFile'],
+          filters: [{ name: 'Design files', extensions }],
+        });
+        return result.canceled ? undefined : result.filePaths[0];
+      });
     },
     onSessionInvalidated: () => {
       pcDocuments?.stop();
