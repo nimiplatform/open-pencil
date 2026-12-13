@@ -5,7 +5,7 @@ import type { AgentChoices } from '@/app/ai/agents/acp/options'
 export const AI_MODEL_ROLES = ['design', 'review', 'fast', 'vision'] as const
 /**
  * The roles something reads: Design runs the chat, Review writes the design reviews the person
- * asks for, Fast tasks names conversations and writes their compaction summaries, and Vision
+ * asks for, Fast tasks names conversations, and Vision
  * reads images. A role not listed here shows as not used in Settings and guided setup and keeps
  * its saved assignment.
  */

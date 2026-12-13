@@ -34,7 +34,7 @@ import { didHitStepLimit } from '@/app/ai/tools'
 import { cloudBillingURL } from '@/app/cloud/integration'
 import { getActiveEditorStore, getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 import { useDateFormat } from '@/app/i18n/date'
-import { nimiScope, openNimiModelDrawer } from '@/app/nimi/session'
+import { nimiScope, openNimiModelSettings } from '@/app/nimi/session'
 import { openExternalLink, toast } from '@/app/shell/ui'
 import { activeTab } from '@/app/tabs'
 import ChatContextMeter from '@/components/chat/ChatContextMeter.vue'
@@ -89,8 +89,8 @@ const submission = useChatSubmission({
     }
   })),
   reportError: toast.error,
-  openModelSettings: () => openNimiModelDrawer('vision'),
-  openSetup: () => openNimiModelDrawer(),
+  openModelSettings: () => openNimiModelSettings('vision'),
+  openSetup: () => openNimiModelSettings(),
   prepare: (current, text) => compaction.compactIfFull(current, text)
 })
 
@@ -219,7 +219,15 @@ provide(CHAT_CHANGE_REVIEW, {
 watch(
   () => review.failed.value,
   (failed) => {
-    if (failed) toast.error(reviewFailure(failed))
+    if (!failed) return
+    const chooseReviewModel =
+      failed instanceof ReviewModelMissingError || failed instanceof ReviewImagesUnreadableError
+    toast.error(
+      reviewFailure(failed),
+      chooseReviewModel
+        ? { label: ai.value.selectModel, run: () => openNimiModelSettings('review') }
+        : undefined
+    )
   }
 )
 
@@ -421,7 +429,7 @@ function failureAction(failedId: string | undefined): { label: string; run: () =
     return { label: ai.value.manageCloudPlanAction, run: () => void openExternalLink(billingURL) }
   }
   return failureHasSettingsAction.value
-    ? { label: ai.value.selectModel, run: () => openNimiModelDrawer() }
+    ? { label: ai.value.selectModel, run: () => openNimiModelSettings() }
     : { label: ai.value.retryRequest, run: () => retryFailed(failedId) }
 }
 watch(
@@ -573,7 +581,7 @@ function handleStop() {
         :heading="ai.chatAgentNotInstalled"
       >
         <template #actions>
-          <AppButton size="xs" variant="outline" @click="openNimiModelDrawer()">
+          <AppButton size="xs" variant="outline" @click="openNimiModelSettings()">
             {{ ai.selectModel }}
           </AppButton>
         </template>

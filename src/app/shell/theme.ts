@@ -57,6 +57,7 @@ function applyAccent(palette: AccentPalette): void {
 function applyTheme(value: 'dark' | 'light', setting: AppTheme): void {
   if (!IS_BROWSER || !('document' in globalThis)) return
   document.documentElement.dataset.theme = value
+  document.documentElement.dataset.nimiScheme = value
   document.documentElement.dataset.themeSetting = setting
   document.documentElement.style.colorScheme = value
   applyAccent(accentPalette.value)

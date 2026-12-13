@@ -135,15 +135,15 @@ describe('a design review', () => {
     expect(model.asked[0]?.images).toEqual([])
   })
 
-  test.each([['no model holds Review or Design', null, ReviewModelMissingError]] as const)(
-    'is refused when %s',
-    async (_case, held, error) => {
-      const { store } = design()
-      await expect(reviewDesign(store, {}, reviewer([], held).dependencies)).rejects.toBeInstanceOf(
-        error
-      )
-    }
-  )
+  test('requires a review model before sending the selected layers', async () => {
+    const { store, rendered } = design()
+    const model = reviewer([], null)
+    await expect(reviewDesign(store, {}, model.dependencies)).rejects.toBeInstanceOf(
+      ReviewModelMissingError
+    )
+    expect(model.asked).toEqual([])
+    expect(rendered).toEqual([])
+  })
 
   test('is refused with a reference for a model that cannot read images', async () => {
     const { store } = design()

@@ -6,6 +6,7 @@ import { askModel } from '@/app/ai/models/ask'
 import { createAIModelRuntime } from '@/app/ai/models/runtime'
 import type { EditorStore } from '@/app/editor/active-store'
 import { notificationMessages } from '@/app/i18n/notifications'
+import { openNimiModelSettings } from '@/app/nimi/session'
 import { toast } from '@/app/shell/ui'
 
 const activeStores = new WeakSet<EditorStore>()
@@ -48,7 +49,14 @@ export async function vectorizeImageNode(store: EditorStore, nodeId: string): Pr
     }
 
     const runtime = await createAIModelRuntime('vision')
-    if (!runtime.takesImages) throw new Error(messageStores.ai.get().visionModelUnavailable)
+    if (!runtime?.takesImages) {
+      const ai = messageStores.ai.get()
+      toast.error(ai.visionModelUnavailable, {
+        label: ai.selectModel,
+        run: () => openNimiModelSettings('vision')
+      })
+      return
+    }
     toast.info(notificationMessages.get().vectorizingImage)
     const preprocessed = preprocessForVectorize(imageBytes, () => store.renderer?.ck ?? null)
     if (!preprocessed) throw new Error('Could not prepare this image for vectorization')

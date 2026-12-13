@@ -13,7 +13,7 @@ import {
 import type { AIModelProfile, AIModelProfileId } from '@/app/ai/models'
 import { profileModelName } from '@/app/ai/models/profile-model-name'
 import { modelProviderName } from '@/app/ai/models/provider-name'
-import { openNimiModelDrawer } from '@/app/nimi/session'
+import { openNimiModelSettings } from '@/app/nimi/session'
 
 /** One profile the Design role can take, as the composer's model controls list it. */
 export interface DesignProfileOption {
@@ -60,7 +60,7 @@ export function useDesignProfiles() {
   }
 
   function manageModels(): void {
-    openNimiModelDrawer()
+    openNimiModelSettings()
   }
 
   return { profiles, selectedProfileId, profileOf, manageModels }

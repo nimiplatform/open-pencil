@@ -6,7 +6,7 @@ manifest_role: submitted-input
 carriers:
   - native
   - web
-surface_tone: dark
+surface_tone: auto
 locales:
   en:
     display_name: OpenPencil
@@ -19,7 +19,7 @@ ai_slots:
   - slot_id: main
     capability_contract: text.generate
     label: Design Model
-    description: Edit the canvas in chat with a model that supports tools. Other tasks use it unless you select another model below.
+    description: Edit the canvas in chat with a model that supports tools.
     required: true
   - slot_id: review
     capability_contract: text.generate

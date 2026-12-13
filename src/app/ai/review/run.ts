@@ -43,10 +43,10 @@ export interface ReviewDependencies {
   ask: typeof askModel
 }
 
-/** No model can review: Review is unassigned and so is Design. */
+/** Reviews use their own model, even when chat is already configured. */
 export class ReviewModelMissingError extends Error {
   constructor() {
-    super('Assign a model to Review or Design in Settings to review designs.')
+    super('Choose a design review model in Nimi.')
     this.name = 'ReviewModelMissingError'
   }
 }

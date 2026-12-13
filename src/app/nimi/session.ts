@@ -6,7 +6,13 @@ import {
 } from '@nimiplatform/app-shell'
 import { computed, shallowRef, watch } from 'vue'
 
+import type { AIModelRole } from '@/app/ai/models/types'
+
 export const NIMI_MAIN_SLOT_ID = 'main'
+
+export function nimiSlotForRole(role: AIModelRole) {
+  return role === 'design' ? NIMI_MAIN_SLOT_ID : role
+}
 
 export const nimiActive = shallowRef(false)
 export const nimiShell = shallowRef<NimiShellElement | null>(null)
@@ -71,8 +77,8 @@ export function captureNimiScope() {
   return runtime.scope
 }
 
-export function openNimiModelDrawer(slotId = NIMI_MAIN_SLOT_ID): void {
-  nimiShell.value?.openModelDrawer(slotId)
+export function openNimiModelSettings(role: AIModelRole = 'design'): void {
+  nimiShell.value?.openCenter({ section: 'models', slotId: nimiSlotForRole(role) })
 }
 
 export function bindNimiShell(shell: NimiShellElement) {

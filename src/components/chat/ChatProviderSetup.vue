@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { openNimiModelDrawer } from '@/app/nimi/session'
+import { openNimiModelSettings } from '@/app/nimi/session'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import AppPlaceholder from '@/components/ui/feedback/AppPlaceholder.vue'
 
@@ -19,7 +19,7 @@ const ai = useMessages('ai')
         variant="solid"
         class="w-full"
         data-test-id="provider-setup-open-settings"
-        @click="openNimiModelDrawer()"
+        @click="openNimiModelSettings()"
       >
         {{ ai.selectModel }}
       </AppButton>

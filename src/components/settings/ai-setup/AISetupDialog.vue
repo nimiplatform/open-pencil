@@ -9,7 +9,7 @@ import {
   closeAISetup
 } from '@/app/ai/models/settings/onboarding/dialog'
 import { openTour } from '@/app/demo/document'
-import { openNimiModelDrawer } from '@/app/nimi/session'
+import { openNimiModelSettings } from '@/app/nimi/session'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import { AppDialogHeader, AppDialogFooter, AppDialogRoot } from '@/components/ui/dialog'
 
@@ -22,7 +22,7 @@ function onOpenChange(open: boolean): void {
 
 function chooseModel(): void {
   closeAISetup()
-  openNimiModelDrawer()
+  openNimiModelSettings()
 }
 
 const tourOpening = ref(false)

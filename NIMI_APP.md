@@ -4,7 +4,7 @@ Open a Figma (.fig) or Pencil (.pen) file to work with its layers, typography an
 
 ## Design with Nimi
 
-Use the Nimi button at the edge of the window to choose a design model that supports tools. Design reviews, image input and conversation titles use that model unless you choose another for the task. Image-based tasks need a model that accepts images. Open the chat panel and describe a change to your selection. Review the layers and undo any edit you do not want to keep. The text and images needed for a request go through your selected Nimi model route.
+Use the Nimi button at the edge of the window to choose a design model that supports tools. Choose separate models for design reviews, image input and automatic conversation titles. Image-based tasks need a model that accepts images. If you leave the title model unset, conversations keep their local titles. Open the chat panel and describe a change to your selection. Review the layers and undo any edit you do not want to keep. The text and images needed for a request go through your selected Nimi model route.
 
 To vectorize a bitmap, select an image layer and choose Convert to vector. Your image goes to an image-capable model. Inspect the resulting paths and undo the conversion if the tracing is unsuitable.
 

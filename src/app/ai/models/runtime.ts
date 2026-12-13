@@ -9,7 +9,7 @@ import { modelConnection } from '@/app/ai/models/store'
 import type { AIModelConnection, AIModelRole } from '@/app/ai/models/types'
 import { toolImageMiddleware } from '@/app/ai/providers/tool-images'
 import type { ModelCredentialStore } from '@/app/ai/providers/types'
-import { NIMI_MAIN_SLOT_ID, captureNimiScope } from '@/app/nimi/session'
+import { captureNimiScope, nimiSlotForRole } from '@/app/nimi/session'
 import { appCredentialServices } from '@/app/settings/credentials/app'
 import {
   initializeCredentialMigration,
@@ -71,25 +71,17 @@ export type AIModelRuntime = {
   signal: AbortSignal
 }
 
-export async function createAIModelRuntime(role: AIModelRole): Promise<AIModelRuntime> {
+export function createAIModelRuntime(role: 'design'): Promise<AIModelRuntime>
+export function createAIModelRuntime(role: AIModelRole): Promise<AIModelRuntime | null>
+export async function createAIModelRuntime(role: AIModelRole): Promise<AIModelRuntime | null> {
   const { client, signal } = captureNimiScope()
-  let slotId = role === 'design' ? NIMI_MAIN_SLOT_ID : role
-  let snapshot = await client.aiConfig.get({ slotId })
+  const slotId = nimiSlotForRole(role)
+  const snapshot = await client.aiConfig.get({ slotId })
   signal.throwIfAborted()
-
-  // An unassigned role inherits Design. Never reroute a blocked or unavailable choice.
-  if (
-    slotId !== NIMI_MAIN_SLOT_ID &&
-    snapshot.config === null &&
-    !snapshot.effectiveSelections.length
-  ) {
-    slotId = NIMI_MAIN_SLOT_ID
-    snapshot = await client.aiConfig.get({ slotId })
-    signal.throwIfAborted()
-  }
   const { revision, effectiveSelections } = snapshot
   const selection = effectiveSelections.find((item) => item.capabilityContract === 'text.generate')
   if (selection?.state !== 'ready' || !selection.resource) {
+    if (role !== 'design') return null
     throw new Error(messageStores.ai.get().chatModelNotFound)
   }
   const resource = selection.resource
