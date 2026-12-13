@@ -4,10 +4,10 @@ import { MotionConfig } from 'motion-v'
 import { ConfigProvider, TooltipProvider } from 'reka-ui'
 import { computed, watch } from 'vue'
 
-import { useLocale } from '@open-pencil/vue/i18n'
+import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
 import { useInterfaceDirection } from '@/app/i18n/direction'
-import { nimiActive, nimiIsWebApp, nimiState } from '@/app/nimi/session'
+import { nimiActive, nimiIsWebApp, nimiShell, nimiState } from '@/app/nimi/session'
 import { interfaceScalePreference } from '@/app/shell/interface-scale'
 import { animationsEnabled } from '@/app/shell/motion'
 
@@ -16,6 +16,27 @@ import { animationsEnabled } from '@/app/shell/motion'
  * motion policy. The editor's services and dialogs belong to its layout, which embeds never load.
  */
 const { locale } = useLocale()
+const ai = useMessages('ai')
+watch(
+  [nimiShell, locale, ai],
+  ([shell, language, messages]) => {
+    const slots = shell?.bootstrap.aiSlots
+    if (!shell || !slots) return
+    const labels: Record<string, string> = {
+      main: messages.modelRoleDesignDescription,
+      review: messages.modelRoleReview,
+      vision: messages.modelCapabilityVision,
+      fast: messages.chatTitle
+    }
+    shell.setDeclaredSlots(
+      language === 'en'
+        ? slots
+        : slots.map((slot) => ({ ...slot, label: labels[slot.slotId] ?? slot.label }))
+    )
+  },
+  { immediate: true }
+)
+
 const dir = useInterfaceDirection()
 const editorView = computed(() => {
   const state = nimiState.value
