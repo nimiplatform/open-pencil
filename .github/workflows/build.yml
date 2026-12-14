@@ -1,10 +1,6 @@
 name: Build
 
 on:
-  # Tonight's nightly of master, skipped when master has not moved since the last one
-  # (tools/release/release-packages/src/nightly).
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       tag:
@@ -20,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || inputs.tag || github.ref_name }}
+  group: release-${{ inputs.nightly && 'nightly' || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -49,7 +45,7 @@ jobs:
         name: Resolve immutable source and native matrix
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly }}
+          NIGHTLY: ${{ inputs.nightly }}
           GH_TOKEN: ${{ github.token }}
         run: bun tools/release/release-packages/src/native/resolve.ts
 
