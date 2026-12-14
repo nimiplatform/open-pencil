@@ -1,10 +1,6 @@
 name: Deploy app
 
 on:
-  push:
-    tags:
-      - "v*"
-      - "!v*-*"
   workflow_dispatch:
 
 jobs:

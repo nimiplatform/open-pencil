@@ -1,10 +1,6 @@
 name: Deploy docs
 
 on:
-  # The download page reads GitHub's releases when the site is built, so the docs deploy when a
-  # release is published, not when its tag is pushed and the release is still a draft.
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       dry-run:

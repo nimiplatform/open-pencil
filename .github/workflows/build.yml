@@ -15,9 +15,6 @@ on:
         description: Build a nightly of master instead of a release.
         type: boolean
         default: false
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: read

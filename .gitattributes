@@ -10,3 +10,6 @@ LICENSE -text
 
 # The Kiwi schema printer emits LF and its round-trip test compares exact text.
 packages/kiwi/src/fig/schema/fig.kiwi text eol=lf
+NIMI_APP.md text eol=lf
+NIMI_APP.*.md text eol=lf
+RELEASE_NOTES.md text eol=lf

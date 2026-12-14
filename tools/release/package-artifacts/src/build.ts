@@ -19,6 +19,7 @@ export interface BuildPublicPackagesOptions {
   log?: (message: string) => void
   output?: 'capture' | 'inherit'
   timeoutMs?: number
+  serial?: boolean
 }
 
 /**
@@ -31,7 +32,10 @@ export async function buildPublicPackages(
   options: BuildPublicPackagesOptions = {}
 ): Promise<WorkspacePackage[]> {
   const packages = await discoverPublicPackages(root)
-  for (const level of groupPackagesByDependencyLevel(packages)) {
+  const levels = options.serial
+    ? orderPackagesByDependencies(packages).map((pkg) => [pkg])
+    : groupPackagesByDependencyLevel(packages)
+  for (const level of levels) {
     // Every build in the level settles before a failure is reported, so none keeps writing
     // output after the caller sees the error.
     const results = await Promise.allSettled(
@@ -75,5 +79,8 @@ export async function buildPublicPackages(
 }
 
 if (import.meta.main) {
-  await buildPublicPackages(await resolveWorkspaceRoot(process.cwd()), { log: console.log })
+  await buildPublicPackages(await resolveWorkspaceRoot(process.cwd()), {
+    log: console.log,
+    serial: process.argv.includes('--serial')
+  })
 }

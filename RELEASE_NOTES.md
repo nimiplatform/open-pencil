@@ -1,3 +1,5 @@
-# OpenPencil 0.18.0-beta.1.nimi.1
+# OpenPencil 0.18.0 for Nimi
 
-This Nimi adaptation is based on the OpenPencil editor at upstream commit 1a6e6289946de6eacdeb26057fa32950fa42bb7d. It retains the Vue canvas and its file formats and adds desktop and hosted Web entry points for Nimi.
+Edit Figma and Pencil documents on the canvas, review the layers and export your selection. Choose individual models in Nimi Center for design tools, reviews, images and conversation titles. Inspect changes on the canvas and undo a suggestion if it misses the mark.
+
+The Web editor can work with a connected PC. Keep the desktop app open when using PC documents. Text and images in a request go to the model you select.
