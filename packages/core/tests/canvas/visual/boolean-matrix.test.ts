@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { expectRgbaPixels } from '#core-tests/canvas/helpers'
 
 import { getCanvasKit } from '@open-pencil/core/canvaskit'
 
-const MATRIX_PATH = '/tmp/open-pencil-boolean-matrix.png'
 const CELL_W = 180
 const CELL_H = 150
 const MATRIX_COLUMNS = 4
@@ -37,16 +39,22 @@ function countCellColoredPixels(
 
 describe('boolean visual matrix', () => {
   test('generates a non-empty visual fixture for supported shape cases', async () => {
-    const proc = Bun.spawnSync({
-      cmd: [process.execPath, join(import.meta.dir, 'boolean-matrix.ts')],
-      stdout: 'pipe',
-      stderr: 'pipe'
-    })
-    expect(proc.exitCode).toBe(0)
-    expect(existsSync(MATRIX_PATH)).toBe(true)
+    const matrixPath = join(tmpdir(), `open-pencil-boolean-${randomUUID()}.png`)
+    let bytes: ArrayBuffer
+    try {
+      const proc = Bun.spawnSync({
+        cmd: [process.execPath, join(import.meta.dir, 'boolean-matrix.ts'), matrixPath],
+        stdout: 'pipe',
+        stderr: 'pipe'
+      })
+      expect(proc.exitCode, proc.stderr.toString()).toBe(0)
+      expect(existsSync(matrixPath)).toBe(true)
+      bytes = await Bun.file(matrixPath).arrayBuffer()
+    } finally {
+      await rm(matrixPath, { force: true })
+    }
 
     const ck = await getCanvasKit()
-    const bytes = await Bun.file(MATRIX_PATH).arrayBuffer()
     const image = ck.MakeImageFromEncoded(bytes)
     expect(image).not.toBeNull()
     if (!image) return

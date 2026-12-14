@@ -1,4 +1,6 @@
 import { writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { asPageNode, createAPI } from '#core-tests/helpers/figma-api'
 
@@ -13,7 +15,7 @@ import { graphOf } from '#core/figma-api/graph'
 const CELL_W = 180
 const CELL_H = 150
 const COLUMNS = 4
-const OUT = '/tmp/open-pencil-boolean-matrix.png'
+const OUT = process.argv[2] ?? join(tmpdir(), 'open-pencil-boolean-matrix.png')
 
 type Operation = 'union' | 'subtract' | 'intersect' | 'exclude'
 type CaseName = 'rect' | 'rounded' | 'ellipse' | 'arc' | 'line' | 'polygon' | 'star' | 'vector'

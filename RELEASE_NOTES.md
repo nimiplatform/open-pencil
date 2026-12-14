@@ -1,4 +1,4 @@
-# OpenPencil 0.18.0 for Nimi
+# OpenPencil 0.18.1 for Nimi
 
 Edit Figma and Pencil documents on the canvas, review the layers and export your selection. Choose individual models in Nimi Center for design tools, reviews, images and conversation titles. Inspect changes on the canvas and undo a suggestion if it misses the mark.
 
