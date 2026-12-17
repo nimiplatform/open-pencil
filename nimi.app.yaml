@@ -125,9 +125,11 @@ metadata:
         default: assets/storefront/capsule.webp
         alt: { en: OpenPencil design editor, zh: OpenPencil 设计编辑器 }
       hero_banner:
-        default: assets/storefront/hero.webp
-        alt: { en: A layered design open on the canvas, zh: 在画布上打开多图层设计 }
-        focal_point: { x: 0.5, y: 0.5 }
+        default: assets/storefront/vector-paths.webp
+        alt:
+          en: A cursor points to a Bézier handle on the teal OpenPencil logo amid flowing blue and green ribbons.
+          zh: 蓝绿飘带环绕着青色的 OpenPencil 标志，光标指向曲线上的贝塞尔控制点。
+        focal_point: { x: 0.69, y: 0.48 }
       showcase:
         - id: web-atlas
           kind: poster
