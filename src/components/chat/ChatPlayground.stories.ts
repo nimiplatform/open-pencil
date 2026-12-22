@@ -14,6 +14,7 @@ import { useConversations } from './stories/useConversations'
 interface Args {
   initialChat: string
   narrow: boolean
+  beforeSubmit?: (text: string) => boolean
 }
 const meta = {
   title: 'App/Chat/Playground',
@@ -78,6 +79,7 @@ const meta = {
             <ChatComposer
               :key="selectedId"
               :status="selected?.status ?? 'ready'"
+              :before-submit="args.beforeSubmit"
               @submit="submit"
               @stop="stop"
             >
@@ -121,6 +123,22 @@ export const Interaction: Story = {
   }
 }
 export const Empty: Story = { args: { initialChat: 'empty' } }
+export const BlockedSend: Story = {
+  args: { initialChat: 'empty', beforeSubmit: () => false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole('textbox', { name: /^Describe a change/ })
+    const send = canvas.getByRole('button', { name: 'Send message' })
+    await userEvent.type(input, 'Draw a card')
+    await userEvent.click(send)
+    await expect(input).toHaveTextContent('Draw a card')
+    await expect(send).toBeEnabled()
+    await userEvent.click(input)
+    await userEvent.keyboard('{End} in blue{Enter}')
+    await expect(input).toHaveTextContent('Draw a card in blue')
+    await expect(canvas.queryByText(/local preview response/)).toBeNull()
+  }
+}
 export const Streaming: Story = { args: { initialChat: 'streaming' } }
 export const ToolError: Story = { args: { initialChat: 'error' } }
 export const RevertedReply: Story = { args: { initialChat: 'reverted' } }

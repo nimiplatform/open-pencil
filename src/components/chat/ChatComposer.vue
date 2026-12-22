@@ -16,12 +16,15 @@ const {
   status,
   disabled = false,
   submitDisabled = false,
+  beforeSubmit,
   completions = [],
   takeBack
 } = defineProps<{
   status: ChatStatus
   disabled?: boolean
   submitDisabled?: boolean
+  /** A blocked send leaves the editor, its selection and attachments untouched. */
+  beforeSubmit?: (text: string) => boolean
   /** What `@` and `/` offer; read once, when the field mounts. */
   completions?: CompletionSource[]
   /** Messages waiting to be sent, taken back into the field by Up on its first line. */
@@ -63,7 +66,7 @@ const showStop = computed(() => disabled || (working.value && !text.value.trim()
 function submit(afterWork = false) {
   if (disabled || submitDisabled) return
   const message = text.value.trim()
-  if (!message) return
+  if (!message || (beforeSubmit && !beforeSubmit(message))) return
   emit('submit', message, afterWork)
   editor.setText('')
 }

@@ -11,13 +11,11 @@ import {
   nimiScope,
   nimiShell,
   nimiState,
-  openNimiModelSettings
+  openNimiModelSettings,
+  resetNimiSessionStateForTests
 } from '@/app/nimi/session'
 
-afterEach(() => {
-  nimiState.value = undefined
-  nimiShell.value = null
-})
+afterEach(resetNimiSessionStateForTests)
 
 test.each([
   { role: 'design', revision: '0', expectedSelection: { slotId: 'main' } },
@@ -33,8 +31,8 @@ test.each([
     const calls: Array<{ input: unknown; options: unknown }> = []
     const signal = new AbortController().signal
     nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
-      runtime: {
-        status: 'connected',
+      view: {
+        viewKey: 'design',
         scope: {
           signal,
           client: {
@@ -99,8 +97,10 @@ test('only main changes invalidate the active chat, without changing its session
   let ready = false
   const shell = Object.assign(new EventTarget(), {
     snapshot: {
-      runtime: {
-        status: 'connected',
+      identity: { status: 'signed-in', user: null, viewKey: 'design', signal },
+      runtime: { status: 'connected' },
+      view: {
+        viewKey: 'design',
         scope: {
           signal,
           client: {
@@ -141,8 +141,8 @@ test('only main changes invalidate the active chat, without changing its session
 test('a model lookup from a disconnected session cannot re-enable chat', async () => {
   const pending = Promise.withResolvers<NonNullable<typeof modelSnapshot.value>>()
   nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
-    runtime: {
-      status: 'connected',
+    view: {
+      viewKey: 'design',
       scope: {
         signal: new AbortController().signal,
         client: { aiConfig: { get: () => pending.promise } }
@@ -152,7 +152,8 @@ test('a model lookup from a disconnected session cannot re-enable chat', async (
   expect(nimiScope.value).not.toBe(null)
   expect(nimiAIReady.value).toBe(false)
   nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
-    runtime: { status: 'recovering' }
+    runtime: { status: 'recovering' },
+    view: { viewKey: 'design', scope: null }
   })
   pending.resolve(
     asDouble<NonNullable<typeof modelSnapshot.value>>({
@@ -170,8 +171,8 @@ test.each(['review', 'vision', 'fast'] as const)(
     let blocked = false
     const requests: string[] = []
     nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
-      runtime: {
-        status: 'connected',
+      view: {
+        viewKey: 'design',
         scope: {
           signal: new AbortController().signal,
           client: {

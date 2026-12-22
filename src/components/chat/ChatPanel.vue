@@ -120,14 +120,21 @@ function restoreOrRevokeDraft(message: ChatSubmission, generation: number): void
   else for (const image of message.images) revokeImagePreviewURL(image.previewURL)
 }
 
-function gateNimiChatAction(reviewAsk: LeadingCommand | null): boolean {
+function gateNimiChatAction(text: string): boolean {
   if (!nimiActive.value) return true
+  const reviewAsk = reviewCommand(text)
   const gate = requestNimiRuntime({
     feature: reviewAsk ? 'Design review' : 'Design chat',
     action: 'ai',
     slotId: reviewAsk ? 'review' : NIMI_MAIN_SLOT_ID
   })
   return !isNimiConnectionRequiredResult(gate)
+}
+
+/** Messages already taken out of the composer still need permission when they run. */
+function submitSavedMessage(message: ChatSubmission) {
+  if (gateNimiChatAction(message.displayText)) void submitMessage(message)
+  else restoreOrRevokeDraft(message, viewGeneration)
 }
 
 /**
@@ -137,11 +144,7 @@ function gateNimiChatAction(reviewAsk: LeadingCommand | null): boolean {
  */
 async function submitMessage(message: ChatSubmission) {
   const generation = viewGeneration
-  const reviewAsk = reviewCommand(message)
-  if (!gateNimiChatAction(reviewAsk)) {
-    restoreOrRevokeDraft(message, generation)
-    return
-  }
+  const reviewAsk = reviewCommand(message.displayText)
   if (reviewAsk) {
     const reviewed = await review.review({ focus: reviewAsk.rest, references: message.images })
     if (!reviewed) restoreOrRevokeDraft(message, generation)
@@ -201,8 +204,8 @@ function compactCommand(message: ChatSubmission): LeadingCommand | null {
  * model reviews the design whatever holds the chat, so an agent's own `/review` is not offered.
  * Attached images are references the design is compared against.
  */
-function reviewCommand(message: ChatSubmission): LeadingCommand | null {
-  const command = leadingCommand(message.displayText)
+function reviewCommand(text: string): LeadingCommand | null {
+  const command = leadingCommand(text)
   return command?.name === 'review' ? command : null
 }
 
@@ -212,7 +215,7 @@ function fixReview(messageId: string): void {
   const findings = found ? reviewOf(found)?.findings : undefined
   if (!findings) return
   const text = ai.value.reviewFixRequest({ findings })
-  void submitMessage({ modelText: text, displayText: text, images: [], nodes: [] })
+  submitSavedMessage({ modelText: text, displayText: text, images: [], nodes: [] })
 }
 
 /** What a review that failed tells the person, by why it failed. */
@@ -387,11 +390,12 @@ const status = computed(() => chat.value?.status ?? 'ready')
  * A message written while the agent works waits for it: Enter steers, which the built-in chat
  * takes in once the current tool calls finish, and Alt+Enter waits until all work is done.
  */
+const queueing = computed(
+  () =>
+    submission.sending.value !== null || status.value === 'streaming' || status.value === 'submitted'
+)
 function sendOrQueue(message: ChatSubmission, afterWork: boolean) {
-  // A send still opening its chat has no status yet; sending now would replace it, so this waits
-  // with the rest and goes after that reply. A send that fails first keeps it, as a failed reply does.
-  const pending = submission.sending.value !== null
-  if (pending || status.value === 'streaming' || status.value === 'submitted') {
+  if (queueing.value) {
     enqueueMessage(message, afterWork ? 'follow-up' : 'steer')
     return
   }
@@ -400,7 +404,7 @@ function sendOrQueue(message: ChatSubmission, afterWork: boolean) {
 // Once a reply ends, what waited goes next, one message per reply; a failed reply keeps them.
 function sendNextQueued() {
   const next = takeNextMessage()
-  if (next) void submitMessage(next)
+  if (next) submitSavedMessage(next)
 }
 watch(status, (now, before) => {
   if (now !== 'ready' || before === 'ready' || queueHeld) return
@@ -644,6 +648,7 @@ onUnmounted(() => {
         :dragging="draggingImages"
         :disabled="inputLocked"
         :submit-disabled="nimiActive ? false : !isConfigured"
+        :before-submit="(text) => queueing || gateNimiChatAction(text)"
         @submit="sendOrQueue"
         @stop="handleStop"
         @interrupt="handleStop"

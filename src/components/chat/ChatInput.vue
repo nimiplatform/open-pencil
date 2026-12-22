@@ -22,11 +22,13 @@ const {
   status,
   disabled = false,
   submitDisabled = false,
+  beforeSubmit,
   dragging = false
 } = defineProps<{
   status: 'ready' | 'submitted' | 'streaming' | 'error'
   disabled?: boolean
   submitDisabled?: boolean
+  beforeSubmit: (text: string) => boolean
   /** Whether images are being dragged over the chat, which shows where they will go. */
   dragging?: boolean
 }>()
@@ -104,6 +106,7 @@ defineExpose({ restoreDraft, dropFiles })
     :status="status"
     :disabled="disabled"
     :submit-disabled="submitDisabled"
+    :before-submit="beforeSubmit"
     :completions="completions"
     :take-back="takeBack"
     @submit="(text, afterWork) => emit('submit', takeSubmission(text), afterWork)"

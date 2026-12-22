@@ -7,6 +7,7 @@ import {
   pasteClipboardProperties
 } from '@/app/editor/clipboard/properties'
 import { requestRenameSelection } from '@/app/editor/selection/rename-dialog'
+import { nimiShell } from '@/app/nimi/session'
 import { openSettingsDialog } from '@/app/settings/dialog'
 import { setSnappingPreference } from '@/app/settings/preferences/apply'
 import type { KeyboardShortcutOptions } from '@/app/shell/keyboard/types'
@@ -138,5 +139,9 @@ export function appShortcuts(options: KeyboardShortcutOptions): EditorShortcut[]
 
 /** The editor's keyboard from the SDK, with the app's own keys added. */
 export function registerKeyboardShortcuts(options: KeyboardShortcutOptions) {
-  useEditorKeyboard({ shortcuts: appShortcuts(options) })
+  useEditorKeyboard({
+    shortcuts: appShortcuts(options),
+    // A key in Nimi Center belongs to the Shell, including the native dialog's Escape.
+    active: () => document.activeElement !== nimiShell.value
+  })
 }
