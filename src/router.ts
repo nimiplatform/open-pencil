@@ -2,6 +2,7 @@ import { once } from 'es-toolkit'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 
 import { homeLocation } from '@/app/home/location'
+import { IS_BROWSER } from '@/constants'
 
 /**
  * The editor and its workspace load with the first address that needs them, so a page that is
@@ -18,7 +19,10 @@ const WorkspaceView = () => editorViews().then((views) => views.WorkspaceView)
 const EmbedView = () => import('./views/embed/EmbedView.vue')
 
 const router = createRouter({
-  history: 'openPencilDesktop' in window ? createWebHashHistory() : createWebHistory(),
+  history:
+    IS_BROWSER && ('openPencilDesktop' in window || window.location.protocol === 'file:')
+      ? createWebHashHistory()
+      : createWebHistory(),
   routes: [
     // A Cloud document inside another site's page, read-only, without the editor around it. A
     // build without Cloud has none, and bundles none of the embed.

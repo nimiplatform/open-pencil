@@ -6,6 +6,7 @@ manifest_role: submitted-input
 carriers:
   - native
   - web
+access_mode: guest-preview
 surface_tone: auto
 locales:
   en:

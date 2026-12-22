@@ -23,7 +23,7 @@ import type { EditorStore } from '@/app/editor/active-store'
 import { useLibraryService } from '@/app/libraries'
 
 import { aiToolDefinitions } from './catalog'
-import { runEditorTool } from './runner'
+import { runEditorTool, STOPPED_BEFORE_CALL } from './runner'
 
 export {
   currentRun,
@@ -49,7 +49,8 @@ function withUndoNote(result: unknown, note: string): unknown {
 export function createAITools(
   store: EditorStore,
   diagnosticContext?: AIDiagnosticContext,
-  encodeModelImage?: AIAdapterOptions['encodeModelImage']
+  encodeModelImage?: AIAdapterOptions['encodeModelImage'],
+  isLive?: () => boolean
 ) {
   const libraryService = useLibraryService()
   libraryService.bindEditor(store)
@@ -66,8 +67,10 @@ export function createAITools(
         }
         return figma
       },
-      executeTool: async (def, figma, args, { toolCallId, abortSignal }) =>
-        withUndoNote(
+      executeTool: async (def, figma, args, { toolCallId, abortSignal }) => {
+        const live = () => !abortSignal?.aborted && (isLive?.() ?? true)
+        if (!live()) return { error: STOPPED_BEFORE_CALL }
+        return withUndoNote(
           // The call belongs to the reply that made it, even if a later one starts meanwhile.
           await runEditorTool({
             store,
@@ -75,10 +78,12 @@ export function createAITools(
             def,
             args,
             signal: abortSignal,
+            isLive: live,
             reply: { run: currentRun(store), toolCallId }
           }),
           takeRunUndoNote(store)
-        ),
+        )
+      },
       onAfterExecute: (def) => {
         if (def.mutates && !isAtomicTool(def)) store.requestRender()
       },

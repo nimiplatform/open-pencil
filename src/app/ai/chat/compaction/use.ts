@@ -1,6 +1,8 @@
 import type { UIMessage } from 'ai'
 import { ref, type Ref } from 'vue'
 
+import { anySignal } from '@open-pencil/std/timing'
+
 import { compactAutomatically } from '@/app/ai/chat/preferences'
 import type { ChatInstance } from '@/app/ai/chat/submission/types'
 import { createAIModelRuntime } from '@/app/ai/models/runtime'
@@ -68,7 +70,7 @@ export function useChatCompaction(options: CompactionOptions) {
         model: runtime.model,
         instructions: request.instructions,
         budget: limits ? summaryBudget(limits) : undefined,
-        abortSignal: AbortSignal.any([abort.signal, runtime.signal])
+        abortSignal: anySignal([abort.signal, runtime.signal])
       })
       runtime.signal.throwIfAborted()
       // A conversation switched, replying, or changed meanwhile is no longer the one summarized.

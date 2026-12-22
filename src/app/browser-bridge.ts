@@ -60,6 +60,10 @@ export function setOpenPencilStore(store: EditorStore) {
   }
 }
 
+export function clearOpenPencilStore() {
+  activeStore = null
+}
+
 export function exposeCollaborationActions(
   collab: CollabReturn,
   joinRoom: (roomId: string) => boolean

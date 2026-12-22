@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 import { aiModelSettings } from '@/app/ai/models/store'
 import { pairedWithAgent } from '@/app/cloud/integration'
+import { nimiActive } from '@/app/nimi/session'
 import { appPreferences, updateAISetupState } from '@/app/settings/preferences/store'
 
 import { isUnconfiguredModelSettings } from './apply'
@@ -31,6 +32,8 @@ export function closeAISetup(): void {
  * Returns whether the welcome opened.
  */
 export function offerAISetupOnFirstRun({ inTour }: { inTour: boolean }): boolean {
+  // Nimi Center manages model selection on demand without an intrusive first-run modal wall.
+  if (nimiActive.value) return false
   // The native test binary starts every run with an empty data store.
   if (import.meta.env.MODE === 'native-test') return false
   if (appPreferences.value.onboarding.aiSetup === 'done') return false

@@ -283,10 +283,10 @@
     "yaml": "^2.9.1",
     "yjs": "^13.6.32",
     "zod": "^4.6.5",
-    "@nimiplatform/sdk-adapter-vercel-ai": "^0.10.0-rc.1",
-    "@nimiplatform/sdk": "^0.26.0-rc.1",
-    "@nimiplatform/app-shell": "^0.26.0-rc.1",
-    "@nimiplatform/kit": "^0.26.0-rc.1"
+    "@nimiplatform/sdk-adapter-vercel-ai": "^0.11.0",
+    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/kit": "^0.27.0"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "^2.6.0",
@@ -374,11 +374,11 @@
     "workbox-window": "^7.4.1",
     "ws": "^8.21.3",
     "bun": "1.4.4",
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "@electron/packager": "^20.3.0",
     "pngjs": "^7.0.0",
-    "@nimiplatform/app-tools": "^0.17.0-rc.1",
-    "@nimiplatform/nimi-coding": "0.7.1"
+    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "overrides": {
     "@codemirror/view": "6.43.9",

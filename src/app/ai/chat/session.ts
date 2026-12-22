@@ -2,6 +2,8 @@ import { Chat } from '@ai-sdk/vue'
 import type { FinishReason, UIMessage } from 'ai'
 import { ref, type ComputedRef } from 'vue'
 
+import { isAbortError } from '@open-pencil/std/errors'
+
 import { classifyAIChatError, type AIChatFailure } from '@/app/ai/chat/failure'
 import { notifyReplyEnded } from '@/app/ai/chat/notifications'
 import { hasSteeringMessage } from '@/app/ai/chat/queue'
@@ -118,6 +120,7 @@ export function createChatSessionManager({
         onError: (error) => {
           const reportedError = activeProviderError ?? error
           activeProviderError = null
+          if (isAbortError(reportedError)) return
           failure.value = classifyAIChatError(reportedError, { signInOnly: false })
           const { errorName, errorCode, message, stack } = diagnosticErrorDetails(reportedError)
           recordChatFailed({ errorName, errorCode, message, stack }, diagnosticContext)
@@ -141,6 +144,7 @@ export function createChatSessionManager({
   async function resetChat() {
     if (currentChatStore) currentChatMessages.delete(currentChatStore)
     await chat?.stop()
+    activeProviderError = null
     failure.value = null
     chat = null
     currentChatStore = null

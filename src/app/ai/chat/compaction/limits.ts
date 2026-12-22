@@ -4,7 +4,7 @@ import type { UIMessage } from 'ai'
 import { computed, type Ref } from 'vue'
 
 import { contextTokensOf, usageOf } from '@/app/ai/chat/metadata'
-import { NIMI_MAIN_SLOT_ID, captureNimiScope } from '@/app/nimi/session'
+import { NIMI_MAIN_SLOT_ID, captureNimiScope, modelSnapshot, nimiScope } from '@/app/nimi/session'
 
 import { compactionOf, messagesSinceCompaction } from './marker'
 
@@ -102,7 +102,15 @@ export function contextTokensSinceCompaction(messages: readonly UIMessage[]): nu
 
 /** How full the Design model's context is for `messages`, for the chat's context meter. */
 export function useChatContext(messages: Ref<readonly UIMessage[]>) {
-  const limits = computedAsync(designContextLimits, null, { onError: () => undefined })
+  const limits = computedAsync(
+    () => {
+      void modelSnapshot.value
+      if (!nimiScope.value) return Promise.resolve(null)
+      return designContextLimits()
+    },
+    null,
+    { onError: () => undefined }
+  )
   const used = computed(() => contextTokensSinceCompaction(messages.value))
   const ratio = computed(() =>
     limits.value && used.value !== null ? used.value / limits.value.contextWindow : null

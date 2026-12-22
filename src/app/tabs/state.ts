@@ -3,14 +3,15 @@ import { computed, shallowRef, triggerRef } from 'vue'
 import { createDocumentGraph } from '@open-pencil/core'
 import type { DocumentKind, SceneGraph } from '@open-pencil/scene-graph'
 
-import { setOpenPencilStore } from '@/app/browser-bridge'
+import { clearOpenPencilStore, setOpenPencilStore } from '@/app/browser-bridge'
 import { confirmAllDocuments } from '@/app/document/close/all'
 import { confirmDocumentClose, holdsUnkeptEdits } from '@/app/document/close/controller'
 import { requestDocumentClose } from '@/app/document/close/prompt'
 import { fitPageToViewport } from '@/app/document/io/browser'
-import { setActiveEditorStore } from '@/app/editor/active-store'
+import { clearActiveEditorStore, setActiveEditorStore } from '@/app/editor/active-store'
 import { createEditorStore } from '@/app/editor/session'
 import type { EditorStore } from '@/app/editor/session'
+import { onNimiSessionReset } from '@/app/nimi/session'
 import { rememberDocumentView } from '@/app/recent-files'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import { forgetOpenedFigCover } from '@/app/tabs/open/cover'
@@ -317,3 +318,25 @@ export async function prepareForReload(): Promise<void> {
 export function tabCount(): number {
   return tabsRef.value.length
 }
+
+/**
+ * Disposes every open tab when a Nimi private session ends (sign-out, revocation, or account
+ * switch) so old layers and in-flight document loads never leak into the next workspace.
+ */
+export function resetTabsForAccountSwitch(): void {
+  const existing = tabsRef.value
+  if (existing.length === 0) return
+  tabsRef.value = []
+  activeTabId.value = ''
+  clearActiveEditorStore()
+  clearOpenPencilStore()
+  for (const tab of existing) {
+    disposeTabStore(tab.store)
+  }
+}
+
+onNimiSessionReset((reason) => {
+  if (reason === 'signed-out' || reason === 'revoked' || reason === 'account-switch') {
+    resetTabsForAccountSwitch()
+  }
+})

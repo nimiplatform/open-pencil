@@ -48,6 +48,7 @@ export {
   openRecoveryIds,
   prepareForClose,
   prepareForReload,
+  resetTabsForAccountSwitch,
   showNewTab,
   showsDocument,
   switchAdjacentTab,

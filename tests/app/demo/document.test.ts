@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { readFile } from 'node:fs/promises'
 
+import { exportFigFile, parseFigFile } from '@open-pencil/core/io/formats/fig'
+import { renderNodesToSVG } from '@open-pencil/core/io/formats/svg'
 import { SceneGraph } from '@open-pencil/scene-graph'
+import { expectDefined } from '@open-pencil/test-support/assert'
+import { repoPath } from '@open-pencil/test-support/paths'
 
-import { openDemoDocument, openTour } from '@/app/demo/document'
+import { fetchBundledDemo, openDemoDocument, openTour } from '@/app/demo/document'
 import { createEditorStore } from '@/app/editor/session'
 import { getActiveStore, getTabsSnapshot } from '@/app/tabs'
 
@@ -93,5 +98,62 @@ describe('opening the tour', () => {
     }, false)
     await expect(openTour(drawn)).rejects.toThrow()
     expect(documents()).toHaveLength(before + 1)
+  })
+})
+
+describe('bundled sample design edit and export', () => {
+  test('opens bundled public/demo.fig, edits text and component layers, and exports SVG and .fig', async () => {
+    const bytes = await readFile(repoPath('public/demo.fig'))
+    const graph = await parseFigFile(new Uint8Array(bytes).buffer)
+    const store = createEditorStore(graph)
+    try {
+      const nodes = [...store.graph.getAllNodes()]
+      const textNode = expectDefined(
+        nodes.find((node) => node.type === 'TEXT'),
+        'sample text node'
+      )
+      const componentNode = expectDefined(
+        nodes.find((node) => node.type === 'COMPONENT'),
+        'sample component node'
+      )
+
+      // Edit text and component properties through the editor store.
+      store.updateNodeWithUndo(textNode.id, { text: 'Nimi Sample Headline' }, 'Edit text')
+      store.updateNodeWithUndo(componentNode.id, { name: 'Nimi Sample Button' }, 'Rename component')
+
+      expect(store.graph.getNode(textNode.id)?.text).toBe('Nimi Sample Headline')
+      expect(store.graph.getNode(componentNode.id)?.name).toBe('Nimi Sample Button')
+
+      // Export selected layer to SVG and verify original export format integrity.
+      const svg = renderNodesToSVG(store.graph, store.state.currentPageId, [textNode.id])
+      expect(svg).toContain('<svg')
+      expect(svg).toContain('Nimi Sample Headline')
+
+      // Export full edited document back to .fig and round-trip parse it.
+      const exportedFig = await exportFigFile(store.graph)
+      const roundTripped = await parseFigFile(new Uint8Array(exportedFig).buffer)
+      const restoredNodes = [...roundTripped.getAllNodes()]
+      const restoredText = restoredNodes.find(
+        (node) => node.type === 'TEXT' && node.text === 'Nimi Sample Headline'
+      )
+      const restoredComponent = restoredNodes.find(
+        (node) => node.type === 'COMPONENT' && node.name === 'Nimi Sample Button'
+      )
+      expect(restoredText).toBeDefined()
+      expect(restoredComponent).toBeDefined()
+    } finally {
+      store.dispose()
+    }
+  })
+
+  test('fetchBundledDemo loads demo.fig from same-origin base URL', async () => {
+    const sample = new Uint8Array([0x66, 0x69, 0x67])
+    const requested: string[] = []
+    const loaded = await fetchBundledDemo(async (input) => {
+      requested.push(String(input))
+      return new Response(sample, { status: 200 })
+    }, 'https://open-pencil.localhost:4481/')
+    expect(requested).toEqual(['https://open-pencil.localhost:4481/demo.fig'])
+    expect(loaded).toEqual(sample)
   })
 })

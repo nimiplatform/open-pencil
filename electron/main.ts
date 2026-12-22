@@ -113,10 +113,12 @@ app.on('before-quit', () => { quitting = true; pcDocuments?.stop(); void designM
 // A revoked/account-changed scope must not leave renderer timers or queued
 // promises alive to use the rebound Host. This does not run on normal renewal.
 function resetAccountScopedRenderer(): void {
+  void designMcp.stop();
+  openedDesigns.reset();
   const windows = BrowserWindow.getAllWindows();
   if (quitting || windows.length === 0) return;
-  void designMcp.stop();
   resettingRenderer = true;
+  editorWindow = undefined;
   try {
     for (const window of windows) window.destroy();
     void createMainWindow().catch((error: unknown) => {

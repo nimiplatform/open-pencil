@@ -2,6 +2,8 @@ import { useEventListener } from '@vueuse/core'
 import { createUIMessageStream, DirectChatTransport, stepCountIs, ToolLoopAgent } from 'ai'
 import type { ChatTransport, LanguageModel, ToolExecutionOptions, UIMessage } from 'ai'
 
+import { anySignal } from '@open-pencil/std/timing'
+
 import type { ContextLimits } from '@/app/ai/chat/compaction/limits'
 import { messagesSinceCompaction } from '@/app/ai/chat/compaction/marker'
 import { createStepCompaction } from '@/app/ai/chat/compaction/steps'
@@ -63,7 +65,7 @@ export function createToolLoopTransport({
   contextLimits
 }: ToolLoopTransportOptions) {
   const tools: AITools = {
-    ...createAITools(store, diagnosticContext),
+    ...createAITools(store, diagnosticContext, undefined, () => !signal.aborted),
     ...createSkillTools(() => offeredSkills)
   }
   // Read again for each message, so skills installed or switched off since apply to the next one.
@@ -80,9 +82,14 @@ export function createToolLoopTransport({
   // on the screens of everyone else in the room.
   const preview = createRunPreview(store)
   const renderTool = tools.render
-  renderTool.onInputStart = ({ toolCallId, abortSignal }) => preview.start(toolCallId, abortSignal)
-  renderTool.onInputDelta = ({ toolCallId, inputTextDelta }) =>
+  renderTool.onInputStart = ({ toolCallId, abortSignal }) => {
+    if (signal.aborted || abortSignal?.aborted) return
+    preview.start(toolCallId, anySignal([signal, abortSignal]))
+  }
+  renderTool.onInputDelta = ({ toolCallId, inputTextDelta }) => {
+    if (signal.aborted) return
     preview.delta(toolCallId, inputTextDelta)
+  }
   renderTool.onInputAvailable = ({ toolCallId }: ToolExecutionOptions<unknown>) =>
     preview.finish(toolCallId)
   let recording: RunRecording | undefined
@@ -181,7 +188,7 @@ export function createToolLoopTransport({
     reconnectToStream: (options) => transport.reconnectToStream(options),
     async sendMessages(sent) {
       // A compacted conversation reaches the model as its summary and what followed it.
-      const abortSignal = sent.abortSignal ? AbortSignal.any([signal, sent.abortSignal]) : signal
+      const abortSignal = sent.abortSignal ? anySignal([signal, sent.abortSignal]) : signal
       const options = { ...sent, abortSignal, messages: messagesSinceCompaction(sent.messages) }
       // The run starts as the message is sent, so a Stop before the model is reached ends it.
       const started = startRun(store, maxAgentSteps.value, effectiveModelID)
@@ -216,6 +223,7 @@ export function createToolLoopTransport({
       recording = startedRecording
       // Stopping a reply ends the run without onFinish.
       const stop = () => {
+        preview.clear()
         endRun(store, started)
         startedRecording?.end('stopped')
       }

@@ -276,6 +276,20 @@ export function createConversationHistory<TChat extends HistoryChat>(
     })
   }
 
+  function clearInMemory(): Promise<void> {
+    return serialize(async () => {
+      await session.discard()
+      current.value = null
+      messages.value = []
+      conversations.value = []
+      readOnly.value = false
+      chatEnded.value = false
+      owner = null
+      ownerRecoveryId = null
+      named.clear()
+    })
+  }
+
   return {
     current,
     messages,
@@ -288,6 +302,7 @@ export function createConversationHistory<TChat extends HistoryChat>(
     storageError,
     initialize,
     dispose,
+    clearInMemory,
     ensureChat,
     flush,
     newChat,

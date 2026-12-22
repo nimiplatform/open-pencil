@@ -6,10 +6,11 @@ import { IS_BROWSER } from '@open-pencil/core/constants'
 import { createConversationHistory } from '@/app/ai/chat/history/controller'
 import { conversationTitle } from '@/app/ai/chat/history/title'
 import { propertiesTab } from '@/app/ai/chat/panel'
+import { clearQueuedMessages } from '@/app/ai/chat/queue'
 import { createChatSessionManager } from '@/app/ai/chat/session'
 import { refreshWebSearchProvider } from '@/app/ai/search'
 import { getActiveEditorStore } from '@/app/editor/active-store'
-import { nimiAIReady as isConfigured } from '@/app/nimi/session'
+import { nimiAIReady as isConfigured, onNimiSessionReset } from '@/app/nimi/session'
 import { exaKeyStatus, refreshMediaCredentials } from '@/app/settings/credentials/media'
 import { onBeforeReload } from '@/app/shell/reload'
 
@@ -32,6 +33,16 @@ const history = createConversationHistory({
   backend: () => 'direct',
   resumingAgent: () => null,
   title: conversationTitle
+})
+
+onNimiSessionReset((reason) => {
+  chatSession.clearFailure()
+  if (reason === 'signed-out' || reason === 'revoked' || reason === 'account-switch') {
+    clearQueuedMessages()
+    void history.clearInMemory()
+    return
+  }
+  void chatSession.resetChat()
 })
 
 // Stop the reply and save the conversation before the page goes. An announced reload waits for

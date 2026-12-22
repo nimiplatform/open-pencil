@@ -18,6 +18,11 @@ export function setActiveEditorStore(store: EditorStore) {
   triggerRef(storeRef)
 }
 
+export function clearActiveEditorStore() {
+  storeRef.value = undefined
+  triggerRef(storeRef)
+}
+
 export function getActiveEditorStore(): EditorStore {
   if (!storeRef.value) throw new Error('Editor store not provided')
   return storeRef.value

@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { isNimiConnectionRequiredResult } from '@nimiplatform/app-shell'
 import { templateRef } from '@vueuse/core'
 import { nextTick, ref, watch } from 'vue'
 
 import type { DocumentKind } from '@open-pencil/scene-graph'
+import { errorMessage, isAbortError } from '@open-pencil/std/errors'
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
-import { captureNimiScope, nimiIsWebApp, nimiScope } from '@/app/nimi/session'
+import { openTour } from '@/app/demo/document'
+import { captureNimiScope, nimiIsWebApp, requestNimiRuntime } from '@/app/nimi/session'
 import { pickDesignFromPC } from '@/app/document/open-from-pc'
 import { openFileInNewTab } from '@/app/tabs/open/file'
 import { toast } from '@/app/shell/ui'
@@ -27,8 +30,41 @@ const { destination = null, creatingDisabled = false } = defineProps<{
 }>()
 const { locale } = useLocale()
 const openingFromPC = ref(false)
+const openingSample = ref(false)
+async function openSample() {
+  if (openingSample.value) return
+  openingSample.value = true
+  try {
+    await openTour()
+  } catch (error) {
+    toast.error(errorMessage(error))
+  } finally {
+    openingSample.value = false
+  }
+}
+function formatOpenFromPCError(error: unknown): string {
+  const message = errorMessage(error)
+  if (message !== 'INTEGRATION_PROVIDER_INTERRUPTED') return message
+  return locale.value.startsWith('zh')
+    ? '文件传输已中断。请打开主电脑上的 OpenPencil，然后重试。'
+    : 'File transfer stopped. Open OpenPencil on your primary PC and try again.'
+}
 async function openFromPC() {
   if (openingFromPC.value) return
+  const gate = requestNimiRuntime({
+    feature: locale.value.startsWith('zh') ? '从主电脑打开副本' : 'Open copy from PC',
+    action: 'storage'
+  })
+  if (isNimiConnectionRequiredResult(gate)) {
+    if (!gate.prompted) {
+      toast.error(
+        locale.value.startsWith('zh')
+          ? '请先在 Nimi 中心连接主电脑。'
+          : 'Connect to your primary PC in Nimi Center first.'
+      )
+    }
+    return
+  }
   openingFromPC.value = true
   try {
     const scope = captureNimiScope()
@@ -36,12 +72,8 @@ async function openFromPC() {
     scope.signal.throwIfAborted()
     if (file) await openFileInNewTab(file, { signal: scope.signal })
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    toast.error(message === 'INTEGRATION_PROVIDER_INTERRUPTED'
-      ? locale.value.startsWith('zh')
-        ? '文件传输已中断。请打开主电脑上的 OpenPencil，然后重试。'
-        : 'File transfer stopped. Open OpenPencil on your primary PC and try again.'
-      : message)
+    if (isAbortError(error)) return
+    toast.error(formatOpenFromPCError(error))
   } finally {
     openingFromPC.value = false
   }
@@ -116,7 +148,11 @@ watch(
         {{ menu.open }}
       </AppButton>
       <AppButton v-if="nimiIsWebApp" :size="isTouch ? 'lg' : 'md'"
-        variant="outline" :loading="openingFromPC" :disabled="!nimiScope" @click="openFromPC">
+        variant="outline" :loading="openingSample" @click="openSample">
+        {{ locale.startsWith('zh') ? '打开示例设计' : 'Open sample' }}
+      </AppButton>
+      <AppButton v-if="nimiIsWebApp" :size="isTouch ? 'lg' : 'md'"
+        variant="outline" :loading="openingFromPC" @click="openFromPC">
         {{ locale.startsWith('zh') ? '从主电脑打开副本…' : 'Open copy from PC…' }}
       </AppButton>
       <Tip

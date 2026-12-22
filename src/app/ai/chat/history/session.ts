@@ -56,9 +56,21 @@ export function createHistorySession(reset: () => Promise<void>) {
     live = null
   }
 
+  async function discard(): Promise<void> {
+    generation++
+    stopWatch?.()
+    stopWatch = undefined
+    const stopping = live
+    live = null
+    interrupted = false
+    await stopping?.stop().catch(() => undefined)
+    await reset().catch(() => undefined)
+  }
+
   return {
     attach,
     detach,
+    discard,
     get chat() {
       return live
     },

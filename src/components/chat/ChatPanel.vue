@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Chat } from '@ai-sdk/vue'
+import { isNimiConnectionRequiredResult } from '@nimiplatform/app-shell'
 import type { UIMessage } from 'ai'
-import { computed, provide, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onUnmounted, provide, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
@@ -34,7 +35,14 @@ import { didHitStepLimit } from '@/app/ai/tools'
 import { cloudBillingURL } from '@/app/cloud/integration'
 import { getActiveEditorStore, getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 import { useDateFormat } from '@/app/i18n/date'
-import { nimiScope, openNimiModelSettings } from '@/app/nimi/session'
+import {
+  NIMI_MAIN_SLOT_ID,
+  nimiActive,
+  nimiScope,
+  nimiSessionGeneration,
+  openNimiModelSettings,
+  requestNimiRuntime
+} from '@/app/nimi/session'
 import { openExternalLink, toast } from '@/app/shell/ui'
 import { activeTab } from '@/app/tabs'
 import ChatContextMeter from '@/components/chat/ChatContextMeter.vue'
@@ -107,6 +115,21 @@ const { dragging: draggingImages } = useImageDrop(panel, {
 })
 let viewGeneration = 0
 
+function restoreOrRevokeDraft(message: ChatSubmission, generation: number): void {
+  if (generation === viewGeneration) chatInput.value?.restoreDraft(message)
+  else for (const image of message.images) revokeImagePreviewURL(image.previewURL)
+}
+
+function gateNimiChatAction(reviewAsk: LeadingCommand | null): boolean {
+  if (!nimiActive.value) return true
+  const gate = requestNimiRuntime({
+    feature: reviewAsk ? 'Design review' : 'Design chat',
+    action: 'ai',
+    slotId: reviewAsk ? 'review' : NIMI_MAIN_SLOT_ID
+  })
+  return !isNimiConnectionRequiredResult(gate)
+}
+
 /**
  * Puts an unsent message back only in the conversation it was written in. `/compact` compacts
  * instead of sending, whether typed now or waiting in the queue, and what waits behind it goes
@@ -115,9 +138,13 @@ let viewGeneration = 0
 async function submitMessage(message: ChatSubmission) {
   const generation = viewGeneration
   const reviewAsk = reviewCommand(message)
+  if (!gateNimiChatAction(reviewAsk)) {
+    restoreOrRevokeDraft(message, generation)
+    return
+  }
   if (reviewAsk) {
     const reviewed = await review.review({ focus: reviewAsk.rest, references: message.images })
-    if (!reviewed && generation === viewGeneration) chatInput.value?.restoreDraft(message)
+    if (!reviewed) restoreOrRevokeDraft(message, generation)
     else for (const image of message.images) revokeImagePreviewURL(image.previewURL)
     if (reviewed && status.value === 'ready') sendNextQueued()
     return
@@ -133,8 +160,7 @@ async function submitMessage(message: ChatSubmission) {
     return
   }
   if (await submission.submit(message)) return
-  if (generation === viewGeneration) chatInput.value?.restoreDraft(message)
-  else for (const image of message.images) revokeImagePreviewURL(image.previewURL)
+  restoreOrRevokeDraft(message, generation)
 }
 // Restoring local history must not open a provider connection or read credentials.
 void history.initialize().catch(() => {
@@ -465,6 +491,20 @@ watch(
 function handleStop() {
   submission.stop()
 }
+
+watch(nimiSessionGeneration, () => {
+  viewGeneration++
+  review.stop()
+  compaction.cancel()
+  submission.cancel()
+  chat.value = null
+})
+
+onUnmounted(() => {
+  review.stop()
+  compaction.cancel()
+  submission.cancel()
+})
 </script>
 
 <template>
@@ -603,7 +643,7 @@ function handleStop() {
         :status="status"
         :dragging="draggingImages"
         :disabled="inputLocked"
-        :submit-disabled="!isConfigured"
+        :submit-disabled="nimiActive ? false : !isConfigured"
         @submit="sendOrQueue"
         @stop="handleStop"
         @interrupt="handleStop"

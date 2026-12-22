@@ -16,7 +16,7 @@ function schema(properties: Record<string, object>) {
 }
 function operation(name: string, displayName: string, input: Record<string, object>, output: Record<string, object>) {
   return { name, displayName, description: displayName, inputSchemaJson: schema(input), outputSchemaJson: schema(output),
-    effect: 'read', retryPolicy: 'none', supportsCancel: false }
+    effect: 'read', retryPolicy: 'none' as const, supportsCancel: false as const }
 }
 const operations = [
   operation(PC_DESIGN_PICK, 'Choose a design file on this PC', {}, { id: string, name: string, size: number }),

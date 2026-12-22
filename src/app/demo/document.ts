@@ -5,17 +5,47 @@ import { nextFrame } from '@open-pencil/vue/shared/frame'
 import { fetchOfficialTour } from '@/app/cloud/integration'
 import type { EditorStore } from '@/app/editor/session'
 import { notificationMessages } from '@/app/i18n/notifications'
+import { nimiActive } from '@/app/nimi/session'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import { toast } from '@/app/shell/ui'
 import { closeTab, createTab } from '@/app/tabs'
+import { IS_BROWSER } from '@/constants'
 
 import { followAppTheme } from './theme'
 import { showFirstChapter } from './viewport'
 
 const DEMO_FILE_NAME = 'Demo.fig'
 
-/** Where the tour comes from: the official Cloud server's gallery, by default. */
+/** Where the tour comes from: bundled sample document in Nimi builds, or OpenPencil Cloud's gallery. */
 export type TourSource = () => Promise<Uint8Array | null>
+
+/** Loads the bundled `demo.fig` sample shipped beside the app (no external network required). */
+export async function fetchBundledDemo(
+  fetchImpl: ((input: URL | RequestInfo) => Promise<Response>) | undefined = typeof fetch ===
+  'function'
+    ? fetch
+    : undefined,
+  baseHref: string | undefined = IS_BROWSER ? window.location.href : undefined
+): Promise<Uint8Array | null> {
+  if (!fetchImpl || !baseHref) return null
+  try {
+    const base = new URL(import.meta.env.BASE_URL || '/', baseHref)
+    const response = await fetchImpl(new URL('demo.fig', base))
+    if (!response.ok) return null
+    return new Uint8Array(await response.arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
+/** Prefers the local bundled sample in Nimi mode so guest editing works without Cloud access. */
+export async function fetchDefaultTour(): Promise<Uint8Array | null> {
+  if (nimiActive.value) {
+    const bundled = await fetchBundledDemo()
+    if (bundled) return bundled
+  }
+  return (await fetchOfficialTour().catch(() => null)) ?? (await fetchBundledDemo())
+}
 
 /**
  * Nothing has been opened or edited in the store since it showed `blank`: not on the page in
@@ -38,7 +68,7 @@ function untouched(store: EditorStore, blank: SceneGraph): boolean {
  */
 export async function openDemoDocument(
   store: EditorStore,
-  source: TourSource = fetchOfficialTour
+  source: TourSource = fetchDefaultTour
 ): Promise<boolean> {
   const blank = store.graph
   const bytes = await source()

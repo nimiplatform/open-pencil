@@ -7,7 +7,13 @@ import { computed, watch } from 'vue'
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
 import { useInterfaceDirection } from '@/app/i18n/direction'
-import { nimiActive, nimiIsWebApp, nimiShell, nimiState } from '@/app/nimi/session'
+import {
+  nimiActive,
+  nimiRevoked,
+  nimiShell,
+  nimiViewKey,
+  nimiWorkspaceResetEpoch
+} from '@/app/nimi/session'
 import { interfaceScalePreference } from '@/app/shell/interface-scale'
 import { animationsEnabled } from '@/app/shell/motion'
 
@@ -38,25 +44,13 @@ watch(
 )
 
 const dir = useInterfaceDirection()
-const editorView = computed(() => {
-  const state = nimiState.value
-  if (state?.identity.status !== 'signed-in') return null
-  return (
-    state.webView?.viewKey ??
-    (state.runtime.status === 'connected' ? state.runtime.scope.viewKey : null)
-  )
-})
-
-// A signed-out Web identity clears in-memory editor stores before the next admission.
-let admitted = false
-watch([editorView, () => nimiState.value?.identity.status], ([view, identity]) => {
-  if (!nimiIsWebApp.value) return
-  if (view) admitted = true
-  else if (admitted && identity === 'signed-out') {
-    admitted = false
-    window.location.reload()
-  }
-})
+const allowsGuestPreview = computed(
+  () => nimiShell.value?.bootstrap.accessMode === 'guest-preview'
+)
+const editorMounted = computed(
+  () => !nimiRevoked.value && (Boolean(nimiViewKey.value) || allowsGuestPreview.value)
+)
+const workspaceKey = computed(() => `workspace-${nimiWorkspaceResetEpoch.value}`)
 
 useHead({
   titleTemplate: (title) => (title ? `${title} — OpenPencil` : 'OpenPencil'),
@@ -75,8 +69,8 @@ useHead({
       <TooltipProvider :delay-duration="400">
         <RouterView v-if="!nimiActive" />
         <main
-          v-else-if="editorView"
-          :key="editorView"
+          v-else-if="editorMounted"
+          :key="workspaceKey"
           class="relative h-full min-h-0 overflow-hidden"
         >
           <RouterView />

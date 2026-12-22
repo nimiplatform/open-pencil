@@ -2,6 +2,8 @@ import { valibotSchema } from '@ai-sdk/valibot'
 import { generateText, Output } from 'ai'
 import type * as v from 'valibot'
 
+import { anySignal } from '@open-pencil/std/timing'
+
 import type { AIModelRuntime } from '@/app/ai/models/runtime'
 
 /** One question for a role's model: text and images in, text out, with none of OpenPencil's tools. */
@@ -48,7 +50,7 @@ export async function askModel<T>(
   const { text, images = [], signal, answer } = question
   const request = {
     model: runtime.model,
-    abortSignal: signal ? AbortSignal.any([runtime.signal, signal]) : runtime.signal,
+    abortSignal: signal ? anySignal([runtime.signal, signal]) : runtime.signal,
     maxRetries: 0,
     maxOutputTokens: question.maxOutputTokens,
     messages: [

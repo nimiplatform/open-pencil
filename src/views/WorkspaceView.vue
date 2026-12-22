@@ -24,7 +24,7 @@ import { openingCloudLink, shownEditorStore, versionPreviewKey } from '@/app/clo
 import { useJoinRoom } from '@/app/collab/join'
 import { bindDesktopRoomLinks } from '@/app/collab/room/links'
 import { COLLAB_KEY, useCollab } from '@/app/collab/use'
-import { openDemoDocument } from '@/app/demo/document'
+import { openDemoDocument, openTour } from '@/app/demo/document'
 import { startEmbedderBridge } from '@/app/document/io/embedder'
 import type { PendingOpenFile } from '@/app/document/io/pending-open'
 import { openPendingFiles } from '@/app/document/io/pending-open'
@@ -143,6 +143,17 @@ function openFirstTab(): Tab {
           error: errorMessage(error)
         })
       )
+    })
+  } else if (
+    createdInitialTab &&
+    showHomeFirst &&
+    !opensCloudLink &&
+    !route.params.roomId &&
+    !appRuntimeConfig.test &&
+    ['nimi-web', 'web-release'].includes(import.meta.env.MODE)
+  ) {
+    openTour().catch((error: unknown) => {
+      console.error('[Demo] Could not open the sample design:', error)
     })
   }
 }
