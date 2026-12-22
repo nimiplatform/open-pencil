@@ -113,7 +113,7 @@ describe('MCP tool execution', () => {
       'filtered parent'
     )
     expect(filteredParent.children?.[0]?.type).toBe('TEXT')
-  })
+  }, 15_000) // The first text node loads the bundled font from disk.
 
   test('create_shape creates a frame', () => {
     const { api } = setup()
