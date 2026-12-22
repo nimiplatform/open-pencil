@@ -48,8 +48,11 @@ function session(takesImages = true) {
   const response = Promise.withResolvers<string>()
   const uploads: Uint8Array[] = []
   nimiState.value = asDouble<NonNullable<typeof nimiState.value>>({
-    runtime: {
-      status: 'connected',
+    identity: { status: 'signed-in', user: null, viewKey: 'design', signal: controller.signal },
+    revoked: false,
+    runtime: { status: 'connected' },
+    view: {
+      viewKey: 'design',
       scope: {
         signal: controller.signal,
         client: {
