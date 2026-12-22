@@ -19,45 +19,11 @@ import { IS_BROWSER } from '@/constants'
 
 export const NIMI_MAIN_SLOT_ID = 'main'
 
-export const NIMI_REVOCATION_REASON_CODES: ReadonlySet<string> = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED'
-])
-
 export type NimiSessionResetReason =
   | 'signed-out'
   | 'revoked'
   | 'account-switch'
   | 'manual-disconnect'
-
-export function isNimiRevocationSnapshot(snapshot: NimiAppSessionSnapshot | undefined): boolean {
-  if (!snapshot) return false
-  return (
-    snapshot.pendingRevocation === true ||
-    NIMI_REVOCATION_REASON_CODES.has(snapshot.issue?.reasonCode ?? '')
-  )
-}
-
-function scopeFromSnapshot(
-  snapshot: NimiAppSessionSnapshot | undefined,
-  detail?: { readonly scope?: NimiAppScope | null }
-): NimiAppScope | null {
-  if (detail && 'scope' in detail) return detail.scope ?? null
-  if (snapshot?.runtime.status === 'connected') return snapshot.runtime.scope
-  return snapshot?.webView?.scope ?? null
-}
-
-export function resolveNimiViewKey(
-  snapshot: NimiAppSessionSnapshot | undefined,
-  detail?: { readonly viewKey?: string | null; readonly scope?: NimiAppScope | null }
-): string | null {
-  const scope = scopeFromSnapshot(snapshot, detail)
-  return detail?.viewKey ?? snapshot?.webView?.viewKey ?? scope?.viewKey ?? null
-}
 
 export function nimiSlotForRole(role: AIModelRole) {
   return role === 'design' ? NIMI_MAIN_SLOT_ID : role
@@ -73,9 +39,7 @@ export const nimiWorkspaceResetEpoch = shallowRef(0)
 
 export const nimiScope = computed(() => {
   const state = nimiState.value
-  if (!state || nimiRevoked.value || isNimiRevocationSnapshot(state)) return null
-  const runtime = state.runtime
-  return runtime.status === 'connected' ? runtime.scope : null
+  return nimiRevoked.value || state?.revoked ? null : (state?.view?.scope ?? null)
 })
 export const nimiIsWebApp = computed(() => {
   void nimiState.value
@@ -142,7 +106,7 @@ function retirePrivateNimiSession(
 
 async function refreshModelSnapshot() {
   const scope = nimiScope.value
-  if (!scope || nimiRevoked.value || isNimiRevocationSnapshot(nimiState.value)) return
+  if (!scope) return
   const read = ++latestRead
   const activeAbortSignal = sessionAbort.signal
   try {
@@ -151,9 +115,7 @@ async function refreshModelSnapshot() {
       scope === nimiScope.value &&
       read === latestRead &&
       !scope.signal.aborted &&
-      !activeAbortSignal.aborted &&
-      !nimiRevoked.value &&
-      !isNimiRevocationSnapshot(nimiState.value)
+      !activeAbortSignal.aborted
     ) {
       modelSnapshot.value = snapshot
     }
@@ -184,20 +146,20 @@ watch(
 
 export function captureNimiScope(): NimiAppScope {
   const state = nimiState.value
-  if (nimiRevoked.value || isNimiRevocationSnapshot(state)) {
+  if (nimiRevoked.value || state?.revoked) {
     throw new Error('Your Nimi session is paused or revoked. Reconnect in Nimi Center.')
   }
-  const runtime = state?.runtime
-  if (runtime?.status !== 'connected') {
+  const scope = nimiScope.value
+  if (!scope) {
     throw new Error('Connect OpenPencil to your Nimi Home first.')
   }
-  const signal = anySignal([runtime.scope.signal, sessionAbort.signal])
+  const signal = anySignal([scope.signal, sessionAbort.signal])
   signal.throwIfAborted()
-  return { ...runtime.scope, signal }
+  return { ...scope, signal }
 }
 
 function blockedRuntimeReason(): NimiRequireRuntimeReason {
-  if (nimiRevoked.value || isNimiRevocationSnapshot(nimiState.value)) return 'revoked'
+  if (nimiRevoked.value || nimiState.value?.revoked) return 'revoked'
   if (nimiState.value?.identity.status === 'signed-out') return 'signed-out'
   return 'disconnected'
 }
@@ -249,10 +211,8 @@ export function resetNimiSessionStateForTests(): void {
 interface ShellTracker {
   hadAdmittedSession: boolean
   admittedAccountId: string | null
-  manualSignOut: boolean
   lastScope: NimiAppScope | null
   lastViewKey: string | null
-  lastIdentityStatus: NimiAppSessionSnapshot['identity']['status'] | undefined
   lastRevoked: boolean
 }
 
@@ -266,7 +226,6 @@ function commitShellState(
   tracker.lastScope = scope
   tracker.lastViewKey = viewKey
   nimiState.value = snapshot
-  tracker.lastIdentityStatus = snapshot.identity?.status
 }
 
 function isExplicitSignedOut(snapshot: NimiAppSessionSnapshot): boolean {
@@ -289,7 +248,7 @@ function isTransientDisconnect(
 ): boolean {
   return (
     (detail?.reason === 'transient-disconnect' && detail.retained) ||
-    (snapshot.webView != null && snapshot.runtime.status !== 'connected')
+    (snapshot.view?.scope === null)
   )
 }
 
@@ -298,7 +257,6 @@ function applyRevocation(tracker: ShellTracker, snapshot: NimiAppSessionSnapshot
     !tracker.lastRevoked || tracker.lastScope !== null || tracker.hadAdmittedSession
   nimiRevoked.value = true
   tracker.lastRevoked = true
-  tracker.manualSignOut = false
   tracker.hadAdmittedSession = false
   commitShellState(tracker, snapshot, null, null)
   if (shouldRetire) {
@@ -315,32 +273,11 @@ function applyExplicitSignedOut(tracker: ShellTracker, snapshot: NimiAppSessionS
     modelSnapshot.value !== undefined
   nimiRevoked.value = false
   tracker.lastRevoked = false
-  tracker.manualSignOut = true
   tracker.hadAdmittedSession = false
   commitShellState(tracker, snapshot, null, null)
   if (shouldRetire) {
     retirePrivateNimiSession('signed-out', { clearWorkspace: true })
   }
-}
-
-function handleActiveRevocationLatch(
-  tracker: ShellTracker,
-  snapshot: NimiAppSessionSnapshot
-): boolean {
-  if (!tracker.lastRevoked) return false
-  const identityStatus = snapshot.identity?.status
-  const cleanReadmission =
-    identityStatus === 'signed-in' &&
-    (snapshot.runtime.status === 'connected' || tracker.lastIdentityStatus !== 'signed-in')
-  if (!cleanReadmission) {
-    nimiRevoked.value = true
-    commitShellState(tracker, snapshot, null, null)
-    return true
-  }
-  nimiRevoked.value = false
-  tracker.lastRevoked = false
-  tracker.manualSignOut = false
-  return false
 }
 
 function isCrossAccountTransition(
@@ -354,7 +291,7 @@ function isCrossAccountTransition(
     return true
   }
   return Boolean(
-    snapshot.webView != null &&
+    snapshot.view != null &&
       tracker.lastViewKey !== null &&
       nextViewKey !== null &&
       tracker.lastViewKey !== nextViewKey &&
@@ -371,16 +308,14 @@ function applyConnectedOrIdle(
 ): void {
   const identityStatus = snapshot.identity?.status
   if (identityStatus === 'signed-in') {
-    tracker.manualSignOut = false
-    if (snapshot.runtime.status === 'connected' || snapshot.webView != null) {
+    if (snapshot.view != null) {
       tracker.hadAdmittedSession = true
     }
     if (nextAccountId) tracker.admittedAccountId = nextAccountId
   }
   if (
     tracker.lastScope !== null &&
-    nextScope === null &&
-    snapshot.runtime.status !== 'connected'
+    nextScope === null
   ) {
     abortInFlightNimiOperations('disconnected')
   }
@@ -389,23 +324,9 @@ function applyConnectedOrIdle(
     nextViewKey === tracker.lastViewKey &&
     nimiState.value === snapshot
   ) {
-    tracker.lastIdentityStatus = identityStatus
     return
   }
   commitShellState(tracker, snapshot, nextScope, nextViewKey)
-}
-
-function isUnexpectedSignOut(
-  tracker: ShellTracker,
-  snapshot: NimiAppSessionSnapshot,
-  explicitSignedOut: boolean
-): boolean {
-  return (
-    tracker.hadAdmittedSession &&
-    snapshot.identity?.status === 'signed-out' &&
-    !explicitSignedOut &&
-    !tracker.manualSignOut
-  )
 }
 
 function handleDisconnectOrSignOut(
@@ -446,34 +367,24 @@ function applyTrackedSnapshot(
   detail?: NimiShellEvents['nimi:scope-change']['detail']
 ): void {
   if (!snapshot) return
-  const explicitSignedOut = isExplicitSignedOut(snapshot)
-
-  // 1. Revocation-first: pendingRevocation, canonical 6 revocation codes, revoked event, or unexpected sign-out.
-  if (
-    isNimiRevocationSnapshot(snapshot) ||
-    detail?.reason === 'revoked' ||
-    isUnexpectedSignOut(tracker, snapshot, explicitSignedOut)
-  ) {
+  if (snapshot.revoked || detail?.reason === 'revoked') {
     applyRevocation(tracker, snapshot)
     return
   }
 
-  // 2. Explicit signed-out (including nimi:state-change-only after manual-disconnect or revoked).
-  if (explicitSignedOut) {
+  if (snapshot.identity.status === 'signed-out' || isExplicitSignedOut(snapshot)) {
     applyExplicitSignedOut(tracker, snapshot)
     return
   }
 
-  // 3. Retain revocation latch until explicit signed-out or clean re-admission.
-  if (handleActiveRevocationLatch(tracker, snapshot)) return
-
-  const identityStatus = snapshot.identity?.status
-  const nextScope = scopeFromSnapshot(snapshot, detail)
-  const nextViewKey = resolveNimiViewKey(snapshot, detail)
+  nimiRevoked.value = false
+  tracker.lastRevoked = false
+  const identityStatus = snapshot.identity.status
+  const nextScope = snapshot.view?.scope ?? null
+  const nextViewKey = snapshot.view?.viewKey ?? null
   const nextAccountId =
     identityStatus === 'signed-in' ? (snapshot.identity.user?.accountId ?? null) : null
 
-  // 4. Cross-account or cross-view switch.
   if (isCrossAccountTransition(tracker, snapshot, nextAccountId, nextViewKey, detail)) {
     retirePrivateNimiSession('account-switch', { clearWorkspace: true })
     if (nextAccountId) tracker.admittedAccountId = nextAccountId
@@ -482,10 +393,8 @@ function applyTrackedSnapshot(
     return
   }
 
-  // 5-7. Manual disconnect, transient disconnect (retained: true), or signed-out scope-change.
   if (handleDisconnectOrSignOut(tracker, snapshot, nextViewKey, detail)) return
 
-  // 8. Connected / normal state update.
   applyConnectedOrIdle(tracker, snapshot, nextScope, nextViewKey, nextAccountId)
 }
 
@@ -496,10 +405,8 @@ export function bindNimiShell(shell: NimiShellElement) {
   const tracker: ShellTracker = {
     hadAdmittedSession: false,
     admittedAccountId: null,
-    manualSignOut: false,
     lastScope: null,
     lastViewKey: null,
-    lastIdentityStatus: undefined,
     lastRevoked: false
   }
 
@@ -524,7 +431,7 @@ export function bindNimiShell(shell: NimiShellElement) {
     }
   }
   const onFocus = () => {
-    if (nimiRevoked.value || isNimiRevocationSnapshot(nimiState.value)) return
+    if (nimiRevoked.value || nimiState.value?.revoked) return
     if (typeof shell.refreshSlots === 'function') void shell.refreshSlots()
     if (!modelSnapshot.value && nimiScope.value) void refreshModelSnapshot()
   }

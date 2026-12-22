@@ -1,6 +1,6 @@
 {
   "name": "open-pencil-app",
-  "version": "0.18.3",
+  "version": "0.18.4",
   "private": true,
   "license": "MIT",
   "workspaces": [
@@ -284,8 +284,8 @@
     "yjs": "^13.6.32",
     "zod": "^4.6.5",
     "@nimiplatform/sdk-adapter-vercel-ai": "^0.11.0",
-    "@nimiplatform/sdk": "^0.27.0",
-    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/sdk": "^0.27.1",
+    "@nimiplatform/app-shell": "^0.28.0",
     "@nimiplatform/kit": "^0.27.0"
   },
   "devDependencies": {
@@ -377,7 +377,7 @@
     "electron": "45.8.2",
     "@electron/packager": "^20.3.0",
     "pngjs": "^7.0.0",
-    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/app-tools": "^0.18.1",
     "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "overrides": {
