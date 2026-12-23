@@ -112,19 +112,19 @@ metadata:
     brand: { accent_color: '#167C76', surface_tone: dark }
     locales:
       en:
-        tagline: An editable canvas for interface design
+        tagline: Edit interface designs in your browser
         highlights:
-          - { id: canvas, title: Design with chat, description: Describe a design and refine its editable layers in the canvas., showcase_id: web-atlas }
+          - { id: canvas, title: Try a sample design, description: Change the title in the sample file and export the selected layer as a PNG without signing in. }
           - { id: measure, title: Refine spacing, description: Compare distances between elements as you position them., showcase_id: spacing }
       zh:
-        tagline: 用图层和组件绘制界面
+        tagline: 在浏览器中编辑界面设计
         highlights:
-          - { id: canvas, title: 用对话编辑图层, description: 描述设计想法，在画布中逐层调整生成的作品。, showcase_id: web-atlas }
+          - { id: canvas, title: 从示例设计开始, description: 无需登录即可修改示例中的标题，选中图层后可导出 PNG 图片。 }
           - { id: measure, title: 微调间距, description: 放置元素时查看画布上的距离。, showcase_id: spacing }
     media:
       capsule_wide:
         default: assets/storefront/capsule.webp
-        alt: { en: OpenPencil design editor, zh: OpenPencil 设计编辑器 }
+        alt: { en: OpenPencil logo beside three music app screen designs, zh: OpenPencil 标志和三张音乐应用界面设计稿 }
       hero_banner:
         default: assets/storefront/vector-paths.webp
         alt:
@@ -132,28 +132,19 @@ metadata:
           zh: 蓝绿飘带环绕着青色的 OpenPencil 标志，光标指向曲线上的贝塞尔控制点。
         focal_point: { x: 0.69, y: 0.48 }
       showcase:
-        - id: web-atlas
+        - id: components
           kind: poster
           target_carrier: hosted-web
           is_fictional_sample: true
-          default: assets/storefront/web-atlas.png
-          locales: { zh: assets/storefront/web-atlas.zh.png }
-          title: { en: Design a field guide cover, zh: 设计手册封面 }
-          caption: { en: The assistant created Tidal Atlas as an editable frame with separate text and color layers., zh: 设计助手生成《潮汐图集》封面，文字与色带均可单独编辑。 }
-          alt: { en: OpenPencil Web showing the selected teal Tidal Atlas cover and its layer inspector., zh: 网页编辑器中选中的深青色 Tidal Atlas 封面，右侧显示图层属性。 }
-        - id: editor
-          kind: poster
-          target_carrier: desktop
-          is_fictional_sample: true
-          default: assets/storefront/editor.webp
-          title: { en: Create a button with chat, zh: 用对话创建按钮 }
-          caption: { en: The design assistant added a blue button as a new layer., zh: 设计助手已把蓝色按钮添加为新图层。 }
-          alt: { en: A blue rectangle on the canvas beside the completed chat and layer tree, zh: 蓝色矩形出现在画布上，旁边显示聊天结果和图层树 }
+          default: packages/demos/videos/toolbar.png
+          title: { en: Design a set of components, zh: 设计一组界面组件 }
+          caption: { en: Arrange buttons and an input field on one canvas to compare their colors and shapes., zh: 把按钮和输入框放在同一张画布上，对比配色和形状。 }
+          alt: { en: An OpenPencil demo showing buttons and a search box above a row of seven color swatches., zh: OpenPencil 示例画布中，按钮和搜索框下方排列着七个圆形色样。 }
         - id: spacing
           kind: poster
-          target_carrier: all
+          target_carrier: hosted-web
           is_fictional_sample: true
           default: assets/storefront/spacing.webp
-          title: { en: Measure on the canvas, zh: 在画布上测量 }
-          caption: { en: Inspect the distance between objects., zh: 检查对象之间的距离。 }
-          alt: { en: Objects on the canvas with spacing measurements, zh: 带间距测量标注的画布对象 }
+          title: { en: Check the gap between rows, zh: 查看列表行间距 }
+          caption: { en: The selected song sits 16 pixels below the row above it., zh: 选中的歌曲与上一行相隔 16 像素。 }
+          alt: { en: A red 16 px label marks the gap between Paper Lanterns and Low Tide in a playlist., zh: 播放列表中，红色的 16 像素标注位于 Paper Lanterns 与 Low Tide 两行之间。 }
