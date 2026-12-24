@@ -21,4 +21,4 @@
 
 获得协作房间链接的人可以访问共享文档。云文档保存在你单独连接的 OpenPencil Cloud 服务中。
 
-OpenPencil 编辑器由 Danila Poyarkov 与 OpenPencil 贡献者开发，采用 MIT 许可证。OpenPencil Cloud 采用 Apache 2.0 许可证。[帮助与问题反馈](https://github.com/nimiplatform/open-pencil/issues)
+OpenPencil 编辑器由 Danila Poyarkov 与 OpenPencil 贡献者开发，采用 MIT 许可证。OpenPencil Cloud 采用 Apache 2.0 许可证。[帮助与问题反馈](https://github.com/nimiplatform/nimi/issues)

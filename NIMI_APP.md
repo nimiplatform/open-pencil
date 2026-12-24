@@ -21,4 +21,4 @@ To bring a design into the Web editor, keep the desktop app open on your primary
 
 Anyone with a collaboration room link can access the shared document. Cloud documents use the OpenPencil Cloud service you connect separately.
 
-Danila Poyarkov and the OpenPencil contributors develop the editor under the MIT License. OpenPencil Cloud uses the Apache License 2.0. [Help and issue reports](https://github.com/nimiplatform/open-pencil/issues)
+Danila Poyarkov and the OpenPencil contributors develop the editor under the MIT License. OpenPencil Cloud uses the Apache License 2.0. [Help and issue reports](https://github.com/nimiplatform/nimi/issues)
