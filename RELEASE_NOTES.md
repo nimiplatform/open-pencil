@@ -1,3 +1,7 @@
+# OpenPencil 0.18.6 for Nimi
+
+- Publish dual-platform desktop packages via `@nimiplatform/app-tools@0.18.4` and the extended-timeout Apple Silicon build workflow.
+
 # OpenPencil 0.18.5 for Nimi
 
 - Cancelling sign-in preserves the design prompt, attached images and layer selection. Press Escape to return to the canvas without clearing the selection.
